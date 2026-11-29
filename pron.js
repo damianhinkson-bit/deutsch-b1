@@ -24,7 +24,7 @@
      s/en = the sentence it was in, heard = what the app heard instead, ph = its sounds (IPA from espeak).
    Only words with a running miss streak or on the list are kept.                                        */
 
-const PR_MISS = 3, PR_OK = 3;
+const PR_MISS = 3, PR_OK = 3, PR_GIVEUP = 5;
 
 (function addPrStyles() {
   const css = `
@@ -408,7 +408,7 @@ function prRowHtml(k, isNew) {
   const e = prDB().w[k]; if (!e) return "";
   const sp = e.ph ? prSpell(e.ph).sp : "…";
   return `<div class="pr-row" data-prw="${esc(k)}"><div class="tx"><b>${esc(e.t)}</b>${isNew ? `<span class="pr-new">${L("NEU", "NEW")}</span>` : ""}<span class="sp">${esc(sp)}</span>
-    <span class="muted small">${L(`${e.miss}× falsch gehört`, `misheard ${e.miss}×`)}${e.okRun ? " · " + L(`${e.okRun}/${PR_OK} richtig`, `${e.okRun}/${PR_OK} right`) : ""}</span></div>
+    <span class="muted small">${e.miss ? L(`${e.miss}× falsch gehört`, `misheard ${e.miss}×`) : L("selbst hinzugefügt", "added by you")}${e.okRun ? " · " + L(`${e.okRun}/${PR_OK} richtig`, `${e.okRun}/${PR_OK} right`) : ""}</span></div>
     ${TTS ? `<button class="spk" data-say="${esc(e.t)}" aria-label="${L("Anhören", "Play")}">${ICON.spk}</button>` : ""}<span class="chev">›</span></div>`;
 }
 function prBindRows(host, back) {
@@ -477,6 +477,22 @@ function prDrillEnd(host, sp) {
   if (keys.length) { prFill(keys).then(n => { if (n && host.isConnected) host.querySelectorAll("[data-prw]").forEach(r => { const x = document.createElement("div"); x.innerHTML = prRowHtml(r.dataset.prw, isNew.has(r.dataset.prw)); r.replaceWith(x.firstElementChild); prBindRows(host, back); }); }).catch(() => { }); prLessonCtl(host.querySelector("#prLes"), keys, { session: true, auto: true }); }
 }
 
+/* add a word by hand: straight onto the list; uses a sentence from your atoms if one has it */
+function prAddWord(text) {
+  const t = prClean(String(text || "").trim().split(/\s+/)[0]), k = prKey(t), p = prDB();
+  if (!prCounts(k)) { toast(L("Bitte ein Wort eingeben", "Please type a word")); return false; }
+  if (p.w[k] && p.w[k].prob) { toast(L("Steht schon auf der Liste", "Already on the list")); return false; }
+  const e = p.w[k] || (p.w[k] = { t, run: 0, okRun: 0, miss: 0 });
+  e.t = t; e.prob = today(); e.okRun = 0; e.added = 1;
+  try {
+    const hit = typeof allSents === "function" && allSents().find(({ s: x }) => x && x.de && plain(x.de).split(/\s+/).some(w => prKey(w) === k));
+    if (hit) { e.s = plain(stripGuess(hit.s.de)); e.en = hit.s.en || ""; }
+  } catch (er) { }
+  save(); toast(L(`${t} hinzugefügt`, `${t} added`));
+  prFill([k]).catch(() => { });
+  return true;
+}
+
 /* the list (Active → Pronunciation) */
 let PR_BACK = null;
 function prPage(back) {
@@ -486,7 +502,10 @@ function prPage(back) {
   const body = `<p class="muted" style="margin-top:4px">${L("Wörter, die die App im Sprechtraining dreimal hintereinander falsch gehört hat. Mit Lautschrift, Sprach-Lektion und deiner eigenen Aufnahme zum Vergleichen.", "Words the app heard wrong 3 times in a row in the Speaking drill. With phonetic spelling, a voice lesson and your own recording to compare.")}</p>
     ${list.length ? `<div class="pr-list">${list.map(k => prRowHtml(k, p.w[k].prob === today())).join("")}</div><div id="prLes"></div>`
       : `<div class="note">${L("Noch keine Wörter. Sprich im Sprechtraining (mit sichtbarem Deutsch). Ein Wort, das dreimal hintereinander falsch ankommt, landet hier.", "No words yet. Use the Speaking drill (with the German shown). A word that comes out wrong 3 times in a row lands here.")}</div>`}
+    ${list.length && SRC ? `<button class="btn primary" id="prAll" style="margin-top:12px">${L(`Alle üben (${list.length})`, `Practise all (${list.length})`)}</button>` : ""}
     ${watch.length ? `<p class="muted small" style="margin:10px 2px 0">${L("Im Blick: ", "Watching: ")}${watch.map(k => `<b>${esc(p.w[k].t)}</b> (${p.w[k].run}/${PR_MISS})`).join(", ")}</p>` : ""}
+    <div class="sec-h">${L("Wort selbst hinzufügen", "Add a word yourself")}</div>
+    <div style="display:flex;gap:8px;align-items:center"><input class="tin" id="prIn" style="margin-top:0" placeholder="${L("z. B. Rohren", "e.g. Rohren")}" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn petrol" id="prAdd" style="width:auto;margin:0;padding:11px 16px">${L("Hinzufügen", "Add")}</button></div>
     ${p.cleared ? `<p class="small" style="margin:8px 2px 0;color:var(--good);font-weight:800">${L(`${p.cleared} Wörter geschafft ✓`, `${p.cleared} words nailed ✓`)}</p>` : ""}
     <details class="fold"><summary>${L("So funktioniert's", "How it works")}</summary><div class="in small">
       <p style="margin-top:0">${L("Gezählt wird nur, wenn das Deutsch auf dem Bildschirm stand (sonst könnte ein Fehler auch Vergessen sein). Hört die App ein anderes Wort an der Stelle, ist das ein Fehler für dieses Wort. Hörst du vorher auf, zählt das fehlende Ende nicht.", "Only attempts with the German on screen count (otherwise a miss might just be forgetting). If the app hears a different word in its place, that's a miss for the word. If you stop early, the missing end doesn't count.")}</p>
@@ -498,6 +517,9 @@ function prPage(back) {
   else $("#back").onclick = () => { PR_BACK = null; go("aktiv"); };
   const host = $("#app"), wb = { label: L("Aussprache", "Pronunciation"), fn: () => prPage() };
   prBindRows(host, wb);
+  const all = $("#prAll"); if (all) all.onclick = () => prWord(list[0], wb, { keys: list.slice(), i: 0, miss: {} });
+  const inp = $("#prIn"), add = () => { if (prAddWord(inp.value)) prPage(); };
+  $("#prAdd").onclick = add; inp.onkeydown = ev => { if (ev.key === "Enter") add(); };
   if (list.length) {
     prFill(list).then(n => { if (n && $("#prLes") && !document.querySelector(".pr-card")) prPage(); }).catch(() => { });
     prLessonCtl($("#prLes"), list, { session: false, auto: false });
@@ -505,13 +527,20 @@ function prPage(back) {
 }
 
 /* one word */
-function prWord(k, back) {
-  recStop(); prRecStop(); prStopAudio();
+let PR_AUTO = null;
+function prWord(k, back, q) {
+  recStop(); prRecStop(); prStopAudio(); clearTimeout(PR_AUTO);
   const p = prDB(), e = p.w[k];
-  if (!e) { prPage(); return; }
+  if (!e) { if (q && q.i + 1 < q.keys.length) { prWord(q.keys[q.i + 1], back, Object.assign(q, { i: q.i + 1 })); return; } prPage(); return; }
+  // Practise all: on to the next word (right, cleared, or PR_GIVEUP misses in a row)
+  const nextWord = () => {
+    clearTimeout(PR_AUTO); recStop();
+    if (q.i + 1 < q.keys.length) { prWord(q.keys[q.i + 1], back, Object.assign(q, { i: q.i + 1 })); window.scrollTo(0, 0); }
+    else { toast(L("Runde fertig", "Round done")); prPage(); }
+  };
   const back2 = back || { label: L("Aussprache", "Pronunciation"), fn: () => prPage() };
   const sp = e.ph ? prSpell(e.ph) : null, tips = e.ph ? prTips(e.ph) : [];
-  const body = `<div class="pr-card">
+  const body = `${q ? `<div class="sd-nav"><span></span><div class="c">${L(`Wort ${q.i + 1} von ${q.keys.length}`, `Word ${q.i + 1} of ${q.keys.length}`)}</div><button id="prSkip">${q.i + 1 < q.keys.length ? "›" : L("Ende", "End")}</button></div><div class="prog"><i style="width:${100 * (q.i + 1) / q.keys.length}%"></i></div>` : ""}<div class="pr-card">
       <div class="pr-big"><div><div class="w">${esc(e.t)}</div><div class="sp">${sp ? esc(sp.sp) : `<span class="muted small">${L("Lautschrift kommt, sobald du einmal online bist.", "Spelling comes once you're online.")}</span>`}</div></div>
         <button class="spk" id="prHear" aria-label="${L("Anhören", "Play")}">${ICON.spk}</button></div>
       ${sp && sp.syl.length > 1 ? `<div class="pr-chips">${sp.syl.map((s, i) => `<span class="${i === sp.stress ? "st" : ""}">${esc(s)}</span>`).join("")}</div>` : ""}
@@ -528,8 +557,16 @@ function prWord(k, back) {
       <div id="prCmp"></div>` : ""}
     <div class="msg" id="prMsg"></div>
     <button class="btn ghost" id="prDel" style="margin-top:18px">${L("Von der Liste nehmen", "Remove from the list")}</button>`;
-  shell(e.t, body, { back: back2.label, backTo: "aktiv", redraw: () => prWord(k, back2) });
-  $("#back").onclick = () => { prRecStop(); recStop(); prStopAudio(); back2.fn(); };
+  shell(e.t, body, { back: back2.label, backTo: "aktiv", redraw: () => prWord(k, back2, q) });
+  $("#back").onclick = () => { clearTimeout(PR_AUTO); prRecStop(); recStop(); prStopAudio(); back2.fn(); };
+  const sk = $("#prSkip"); if (sk) sk.onclick = nextWord;
+  const autoNext = (why, ms) => {
+    if (!q) return;
+    const hd = $("#prHd"); if (!hd) return;
+    hd.insertAdjacentHTML("beforeend", `<div class="sd-tries" id="prAutoN">${why} ${q.i + 1 < q.keys.length ? L("Gleich kommt das nächste Wort …", "Next word in a moment …") : L("Gleich fertig …", "Finishing in a moment …")} <button class="linkbtn" id="prStay" style="display:inline;margin:0 0 0 4px">${L("Hierbleiben", "Stay here")}</button></div>`);
+    $("#prStay").onclick = () => { clearTimeout(PR_AUTO); const n = $("#prAutoN"); if (n) n.remove(); };
+    PR_AUTO = setTimeout(() => { if (hd.isConnected) nextWord(); }, ms);
+  };
   const msg = t => { const m = $("#prMsg"); if (m) m.textContent = t; };
   $("#prHear").onclick = () => prModel(k, () => msg(L("Stimme wird geladen …", "Loading the voice …"))).then(() => msg(""));
   prLessonCtl($("#prLes"), [k], { session: false, auto: false });
@@ -548,15 +585,21 @@ function prWord(k, back) {
       const x = prDB().w[k]; if (!x) return;
       if (ok) {
         x.okRun = (x.okRun || 0) + 1; x.run = 0;
-        if (x.okRun >= PR_OK) { delete prDB().w[k]; prDB().cleared++; save(); hd.innerHTML = `<div class="sd-ok">${L("Geschafft! Von der Liste ✓", "Nailed it! Off the list ✓")}</div>`; mic.disabled = true; return; }
-      } else { x.okRun = 0; x.miss++; x.heard = heard; }
+        if (x.okRun >= PR_OK) { delete prDB().w[k]; prDB().cleared++; save(); hd.innerHTML = `<div class="sd-ok">${L("Geschafft! Von der Liste ✓", "Nailed it! Off the list ✓")}</div>`; mic.disabled = true; autoNext("", 1400); return; }
+        if (q) q.miss[k] = 0;
+      } else { x.okRun = 0; x.miss++; x.heard = heard; if (q) q.miss[k] = (q.miss[k] || 0) + 1; }
       save();
       if (typeof logDay === "function") logDay("sd");
       hd.innerHTML = `${esc(heard)}<div class="${ok ? "sd-ok" : "sd-no"}" style="margin-top:8px">${ok ? L(`Richtig! ${x.okRun}/${PR_OK}`, `Right! ${x.okRun}/${PR_OK}`) : L("Noch nicht. Hör nochmal zu und versuch es wieder.", "Not yet. Listen again and have another go.")}</div>`;
       document.querySelectorAll(".pr-meter i").forEach((i, n) => i.classList.toggle("on", n < x.okRun));
+      if (q) {
+        if (ok) autoNext("", 1400);
+        else if (q.miss[k] >= PR_GIVEUP) { q.miss[k] = 0; autoNext(L(`${PR_GIVEUP}× hintereinander nicht geklappt.`, `${PR_GIVEUP} misses in a row.`), 2200); }
+      }
     };
     const finish = () => { clearTimeout(quiet); if (!live) return; live = false; recStop(); const h = (fin + " " + intr).trim(); if (h) judge(h); };
     mic.onclick = () => {
+      clearTimeout(PR_AUTO); const an = $("#prAutoN"); if (an) an.remove();
       if (live) { finish(); return; }
       prStopAudio(); fin = ""; intr = ""; paint(); msg(""); live = true;
       recStart({
@@ -618,7 +661,7 @@ function prWord(k, back) {
   const del = $("#prDel"); let armed = false;
   del.onclick = () => {
     if (!armed) { armed = true; del.textContent = L("Wirklich? Nochmal tippen", "Sure? Tap again"); return; }
-    delete prDB().w[k]; save(); toast(L("Von der Liste genommen", "Removed from the list")); back2.fn();
+    delete prDB().w[k]; save(); toast(L("Von der Liste genommen", "Removed from the list")); if (q) nextWord(); else back2.fn();
   };
 }
 

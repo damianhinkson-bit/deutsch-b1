@@ -124,10 +124,13 @@ function sdStart(items, hide) {
   sdStep();
 }
 const sdK = it => it.aid + "#" + it.si;
-function sdState(it) { const k = sdK(it); return SD.st[k] || (SD.st[k] = { tries: 0, first: "", peek: false, heard: "", res: "" }); }
+function sdState(it) { const k = sdK(it); return SD.st[k] || (SD.st[k] = { tries: 0, first: "", peek: false, heard: "", res: "", missRun: 0 }); }
+/* auto-advance: right → next sentence; SD_GIVEUP misses in a row → next sentence */
+const SD_GIVEUP = 5;
+let SD_AUTO = null;
 
 function sdStep() {
-  recStop(); hush();
+  recStop(); hush(); clearTimeout(SD_AUTO);
   const s = SD; if (!s) { sdHub(); return; }
   const it = s.items[s.i], a = atomById(it.aid), x = a && a.sents[it.si];
   if (!x) { s.items.splice(s.i, 1); if (!s.items.length) { sdDone(); return; } s.i = Math.min(s.i, s.items.length - 1); sdStep(); return; }
@@ -170,6 +173,7 @@ function sdStep() {
     if (heard) sdJudge(it, a, x, de, heard);
   };
   mic.onclick = () => {
+    clearTimeout(SD_AUTO); const an = $("#sdAutoN"); if (an) an.remove();
     if (live) { finish(); return; }
     fin = ""; intr = ""; paint();
     $("#sdRes").innerHTML = ""; $("#sdMsg").textContent = "";
@@ -201,6 +205,7 @@ function sdJudge(it, a, x, de, heard) {
     r.off.forEach(w => { s.pr.off.push(w); z.prOff.push(w); });
   }
   z.tries++; z.heard = heard; z.res = ok ? "ok" : "miss";
+  z.missRun = ok ? 0 : (z.missRun || 0) + 1; z.auto = true;
   const first = !z.first;
   if (first) z.first = z.res;
   const p = sdDB(), k = sdK(it), lg = p.log[k] || (p.log[k] = { n: 0, ok: 0, miss: 0, d: "" });
@@ -237,11 +242,25 @@ function sdShowResult(it, x, de, z) {
   const next = () => { if (s.i + 1 < s.items.length) { s.i++; sdStep(); window.scrollTo(0, 0); } else sdDone(); };
   const again = () => { z.res = ""; z.heard = ""; sdStep(); const m = $("#sdMic"); if (m) m.click(); };
   const b1 = $("#sdAgain"), b2 = $("#sdOn"), b3 = $("#sdSkip"), b4 = $("#sdRetry");
-  if (b1) b1.onclick = again; if (b2) b2.onclick = next; if (b3) b3.onclick = next; if (b4) b4.onclick = again;
+  if (b1) b1.onclick = () => { clearTimeout(SD_AUTO); again(); }; if (b2) b2.onclick = () => { clearTimeout(SD_AUTO); next(); };
+  if (b3) b3.onclick = () => { clearTimeout(SD_AUTO); next(); }; if (b4) b4.onclick = () => { clearTimeout(SD_AUTO); again(); };
+  // move on by itself: right, or SD_GIVEUP misses in a row on this sentence
+  clearTimeout(SD_AUTO);
+  if (z.auto) {
+    z.auto = false;
+    const giveUp = !ok && z.missRun >= SD_GIVEUP;
+    if (ok || giveUp) {
+      if (giveUp) z.missRun = 0;
+      const last = s.i + 1 >= s.items.length;
+      r.insertAdjacentHTML("beforeend", `<div class="sd-tries" id="sdAutoN">${giveUp ? L(`${SD_GIVEUP}× hintereinander nicht geklappt: weiter zum nächsten.`, `${SD_GIVEUP} misses in a row: moving on.`) + " " : ""}${last ? L("Gleich fertig …", "Finishing in a moment …") : L("Gleich kommt der nächste Satz …", "Next sentence in a moment …")} <button class="linkbtn" id="sdStay" style="display:inline;margin:0 0 0 4px">${L("Hierbleiben", "Stay here")}</button></div>`);
+      $("#sdStay").onclick = () => { clearTimeout(SD_AUTO); const n = $("#sdAutoN"); if (n) n.remove(); };
+      SD_AUTO = setTimeout(() => { if (r.isConnected) next(); }, giveUp ? 2200 : 1400);
+    }
+  }
 }
 
 function sdDone() {
-  recStop(); hush();
+  recStop(); hush(); clearTimeout(SD_AUTO);
   const s = SD; SD = null;
   if (!s) { sdHub(); return; }
   const st = Object.values(s.st).filter(z => z.tries);
