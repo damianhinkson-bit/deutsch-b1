@@ -9,6 +9,8 @@
      once per sentence per day, and counts as "right" for its mistake patterns.
      A miss on the first try counts as a mistake for its patterns. Boxes never go down here.
 
+   Words heard wrong 3 times in a row (German visible) go to the Pronunciation list: see pron.js.
+
    DB.sd = { hide, src: "box"|"atom", box, atom, log: { "aid#si": { n, ok, miss, d } } } */
 
 (function addSdStyles() {
@@ -118,7 +120,7 @@ function sdForAtom(id) {
 let SD = null;
 function sdStart(items, hide) {
   if (!items.length) return;
-  SD = { items: items.slice(), i: 0, hide: !!hide, st: {}, ups: 0 };
+  SD = { items: items.slice(), i: 0, hide: !!hide, st: {}, ups: 0, pr: { seen: {}, flag: {}, miss: {}, off: [] } };
   sdStep();
 }
 const sdK = it => it.aid + "#" + it.si;
@@ -189,6 +191,15 @@ function sdStep() {
 
 function sdJudge(it, a, x, de, heard) {
   const s = SD, z = sdState(it), ok = sdClean(heard, de);
+  // pronunciation tracking (pron.js): only spoken attempts with the German on screen
+  const vis = !!SRC && (!s.hide || z.peek || z.tries > 0);
+  z.prNew = []; z.prOff = [];
+  if (typeof prTrack === "function") {
+    const r = prTrack(heard, de, { visible: vis, en: x.en || "" });
+    r.seen.forEach(k => s.pr.seen[k] = 1); r.miss.forEach(k => s.pr.miss[k] = 1);
+    r.flag.forEach(k => { s.pr.flag[k] = 1; const e = prDB().w[k]; if (e) z.prNew.push(e.t); });
+    r.off.forEach(w => { s.pr.off.push(w); z.prOff.push(w); });
+  }
   z.tries++; z.heard = heard; z.res = ok ? "ok" : "miss";
   const first = !z.first;
   if (first) z.first = z.res;
@@ -218,6 +229,8 @@ function sdShowResult(it, x, de, z) {
   r.innerHTML = `${z.heard ? `<div class="sec-h">${L("Dein Versuch", "Your attempt")}</div><div class="model diff">${diffHtml(z.heard, de)}</div>
       <div class="legend"><div>${L(`<span class="g">Grün</span> = fehlte bei dir.`, `<span class="g">Green</span> = missing in yours.`)}</div><div>${L(`<span class="r">Rot</span> = zu viel oder anders.`, `<span class="r">Red</span> = extra or different.`)}</div></div>` : ""}
     <div class="${ok ? "sd-ok" : "sd-no"}" style="margin-top:10px">${ok ? (z.up ? L(`Richtig! Eine Box höher: Box ${Math.min(5, x.box)}${x.box >= 6 ? " (fertig)" : ""}.`, `Right! Up one box: box ${Math.min(5, x.box)}${x.box >= 6 ? " (done)" : ""}.`) : L("Richtig!", "Right!")) : L("Noch nicht ganz. Nochmal!", "Not quite. Go again!")}</div>
+    ${z.prNew && z.prNew.length ? `<div class="sd-tries" style="color:var(--amber-ink)">${L(`Auf deiner Aussprache-Liste: ${z.prNew.map(esc).join(", ")}`, `Added to your Pronunciation list: ${z.prNew.map(esc).join(", ")}`)}</div>` : ""}
+    ${z.prOff && z.prOff.length ? `<div class="sd-tries" style="color:var(--good)">${L(`Von der Aussprache-Liste: ${z.prOff.map(esc).join(", ")} ✓`, `Off your Pronunciation list: ${z.prOff.map(esc).join(", ")} ✓`)}</div>` : ""}
     <div class="sd-tries">${L(`Versuch ${z.tries}`, `Attempt ${z.tries}`)}${s.hide && z.peek ? " · " + L("gespickt, zählt nicht", "peeked, doesn't count") : ""}</div>
     ${ok ? `<div class="row2" style="margin-top:10px"><button class="btn ghost" id="sdAgain">${L("Nochmal", "Again")}</button><button class="btn primary" id="sdOn">${s.i + 1 < s.items.length ? L("Nächster Satz", "Next sentence") : L("Fertig", "Finish")}</button></div>`
       : `<div class="row2" style="margin-top:10px"><button class="btn ghost" id="sdSkip">${L("Überspringen", "Skip")}</button>${SRC ? `<button class="btn primary" id="sdRetry">${L("Nochmal sprechen", "Say it again")}</button>` : ""}</div>`}`;
@@ -237,11 +250,13 @@ function sdDone() {
   const body = `<div class="stats"><div><b>${st.length}</b><span>${L("gesprochen", "spoken")}</span></div><div><b>${firstOk}</b><span>${L("beim 1. Versuch", "first try")}</span></div><div><b>${s.hide ? s.ups : gotIt}</b><span>${s.hide ? L("Box höher", "boxes up") : L("am Ende richtig", "right in the end")}</span></div></div>
     ${s.hide ? "" : `<p class="muted small">${L("Deutsch war sichtbar: nur geübt, deine Boxen sind unverändert.", "The German was visible: practice only, your boxes didn't change.")}</p>`}
     ${hard.length ? `<div class="sec-h">${L("Nicht beim ersten Mal: nochmal laut sagen", "Not first time: say them out loud again")}</div><div class="sit">${hard.map(h => `<div class="hard"><span><b>${esc(plain(h.x.de))}</b><div class="e">${esc(h.x.en || "")}</div></span>${TTS ? `<button class="spk" data-say="${esc(plain(h.x.de))}" aria-label="${L("Anhören", "Play")}">${ICON.spk}</button>` : ""}</div>`).join("")}</div>` : ""}
-    <div class="row2"><button class="btn primary" id="sdAgainAll">${L("Nochmal alle", "All again")}</button>${hard.length ? `<button class="btn petrol" id="sdHard">${L(`Nur die ${hard.length} schweren`, `Just the ${hard.length} hard ones`)}</button>` : ""}</div>
+    <div id="prHost"></div>
+    <div class="row2" style="margin-top:14px"><button class="btn primary" id="sdAgainAll">${L("Nochmal alle", "All again")}</button>${hard.length ? `<button class="btn petrol" id="sdHard">${L(`Nur die ${hard.length} schweren`, `Just the ${hard.length} hard ones`)}</button>` : ""}</div>
     <button class="btn ghost" id="sdHub" style="margin-top:8px">${L("Auswahl ändern", "Change selection")}</button>`;
   shell(L("Sprechtraining", "Speaking drill"), body, { back: SD_BACK.label, backTo: SD_BACK.to, redraw: null });
   if (SD_BACK.fn) $("#back").onclick = SD_BACK.fn;
   $("#sdAgainAll").onclick = () => sdStart(s.items, s.hide);
   const h = $("#sdHard"); if (h) h.onclick = () => sdStart(s.items.filter(it => { const z = s.st[sdK(it)]; return z && z.tries && z.first !== "ok"; }), s.hide);
   $("#sdHub").onclick = () => sdHub();
+  if (typeof prDrillEnd === "function") prDrillEnd($("#prHost"), s.pr);
 }

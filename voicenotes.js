@@ -4,7 +4,8 @@
    One shared player for the whole app: keeps playing when you change page or turn the
    screen off (lock-screen controls via Media Session), play all in a row, repeat one,
    0.75× speed. A small bar above the tabs shows what's playing.
-   Voice notes are NOT part of any backup: they can be made again from the atom.        */
+   Voice notes are NOT part of any backup: they can be made again from the atom.
+   Pronunciation lessons (pron.js) are kept here too: which "pron" (one word) and "prons" (a drill session).        */
 
 const VN_DB = "b1-voicenotes", VN_ST = "notes";
 let _vndb = null;
@@ -36,7 +37,7 @@ const vnId = (atomId, which) => `${atomId}:${which}`;
 /* called when an atom is deleted */
 function vnDelAtom(atomId) { return vnAll().then(l => Promise.all(l.filter(r => r.atomId === atomId).map(r => vnDel(r.id)))).catch(() => { }); }
 
-const vnKind = r => r.which === "up" ? L("B1-Version", "B1 version") : r.which === "mine" ? L("Mein Text", "My text") : L("Vom Handy", "From your phone");
+const vnKind = r => r.which === "up" ? L("B1-Version", "B1 version") : r.which === "mine" ? L("Mein Text", "My text") : r.which === "pron" ? L("Aussprache-Lektion", "Pronunciation lesson") : r.which === "prons" ? L("Aussprache: alle Wörter", "Pronunciation: all words") : L("Vom Handy", "From your phone");
 const vnTime = s => `${Math.floor((s || 0) / 60)}:${String(Math.round(s || 0) % 60).padStart(2, "0")}`;
 const vnDay = t => { try { return new Date(t).toLocaleDateString(EN() ? "en-GB" : "de-DE", { day: "numeric", month: "short" }); } catch (e) { return ""; } };
 const VN_IC = {
@@ -191,7 +192,7 @@ async function vnPage(back, backLbl) {
   const list = await vnAll();
   const mb = list.reduce((n, r) => n + ((r.blob && r.blob.size) || 0), 0) / 1e6;
   const body = `<span id="vnPageMark" hidden></span>
-    <p class="muted" style="margin-top:4px">${L("Jede MP3, die du bei einem Atom machst, landet hier. Sie spielt weiter, wenn du die Seite wechselst oder den Bildschirm ausmachst.", "Every MP3 you make on an atom lands here. It keeps playing when you change page or turn the screen off.")}</p>
+    <p class="muted" style="margin-top:4px">${L("Jede MP3, die du bei einem Atom oder in der Aussprache machst, landet hier. Sie spielt weiter, wenn du die Seite wechselst oder den Bildschirm ausmachst.", "Every MP3 you make on an atom or in Pronunciation lands here. It keeps playing when you change page or turn the screen off.")}</p>
     ${list.length ? `<button class="btn primary" id="vnPlayAll">${L(`Alle abspielen (${list.length})`, `Play all (${list.length})`)}</button>
     <div class="ctl" style="margin-top:12px"><div class="ctl-t"><b>${L("Tempo", "Speed")}</b></div>
       <div class="seg" role="group"><button data-vnrate="1" aria-pressed="${vnRate() === 1}">1×</button><button data-vnrate="0.75" aria-pressed="${vnRate() === 0.75}">0.75×</button></div></div>
