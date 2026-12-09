@@ -47,7 +47,7 @@ const kb=n=>Math.max(1,Math.round(n/1024))+" KB";
 function bildSvg(id){
   if(typeof BILDER!=="undefined"&&BILDER[id]) return `<svg viewBox="0 0 120 80" aria-hidden="true">${BILDER[id]}</svg>`;
   const n=typeof IKON_WORD!=="undefined"&&IKON_WORD[id];
-  return n&&IKON[n]?`<svg viewBox="0 0 120 80" aria-hidden="true"><g class="ik" transform="translate(31 11) scale(2.4)">${IKON[n]}</g></svg>`:"";
+  return n&&IKON[n]?`<svg class="iks" viewBox="0 0 120 80" aria-hidden="true"><g class="ik" transform="translate(31 11) scale(2.4)">${IKON[n]}</g></svg>`:"";
 }
 // study cards: drawing or icon right away, your own photo instead once it has loaded (no buttons here)
 function showPhoto(id){
@@ -116,4 +116,13 @@ function bindFotoBackup(){
       toast(L(`Geladen: Fortschritt und ${n} Fotos`,`Loaded: progress and ${n} photos`)); go("home");
     }).catch(()=>toast(L("Diese Datei ist keine gültige Sicherung.","That file isn't a valid backup.")));
   };
+}
+
+/* word list: your own photos as thumbnails (replace the drawing or the empty box) */
+let _thURLs=[];
+function listPhotos(){
+  _thURLs.forEach(u=>URL.revokeObjectURL(u)); _thURLs=[];
+  fotoKeys().then(keys=>{ keys.forEach(id=>{ const el=document.querySelector(`[data-th="${id}"]`); if(!el) return;
+    fotoGet(id).then(b=>{ if(!b||!document.body.contains(el)) return; const u=URL.createObjectURL(b); _thURLs.push(u);
+      el.innerHTML=`<img src="${u}" alt="">`; el.classList.remove("none"); }); }); }).catch(()=>{});
 }

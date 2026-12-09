@@ -160,6 +160,7 @@ body.gram-on .app{max-width:none;padding-bottom:0;min-height:0}
 .list{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden}
 .li{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
 .li:last-child{border-bottom:none}
+.li .pic.th{flex:none;width:48px;height:34px;max-width:48px;margin:0;display:flex;align-items:center;justify-content:center}.li .pic.th svg{max-height:34px}.li .pic.th svg.iks{transform:scale(1.7)}.li .pic.th img{width:48px;height:34px;object-fit:cover;border-radius:6px}.li .pic.th.none{border:1.5px dashed var(--line);border-radius:6px}
 .li .tx{flex:1;min-width:0} .li .d{font-weight:700;display:block;overflow-wrap:anywhere} .li .e{color:var(--muted);font-size:13.5px;display:block}
 .lv{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:99px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
 .lv.l4,.lv.l5{background:var(--good-tint);color:var(--good)} .lv.l1,.lv.l2,.lv.l3{background:var(--amber-tint);color:var(--ink)}
@@ -733,7 +734,7 @@ function drawList(){
   const q=norm(listQ);
   const rows=LW().filter(w=>(listTheme==="all"||w.t===listTheme)&&(!q||norm(full(w)+" "+w.en).includes(q))&&(listKnown==="all"||(listKnown==="known")===isKnown(w.id)));
   const lvTxt=c=>!c?L("neu","new"):c.known?L("bekannt","known"):c.lv>=4?L("sicher","secure"):L("Stufe ","Level ")+c.lv;
-  $("#res").innerHTML=rows.length?`<div class="list">${rows.slice(0,listLimit).map(w=>{const c=DB.cards[w.id],k=!!(c&&c.known);return `<div class="li-row ${k?"known":""}" id="r${w.id}"><button class="li" data-w="${w.id}"><span class="tx"><span class="d">${head(w)}</span><span class="e">${esc(w.en)}</span></span>${DB.miss[w.id]?`<span class="lv miss">${L("Fehler","mistake")}</span>`:""}<span class="lv ${c?(k?"kw":"l"+c.lv):""}">${lvTxt(c)}</span></button><button class="kn" data-kn="${w.id}" aria-pressed="${k}" aria-label="${L("Kenne ich schon","I know this")}"><i>✓</i></button></div>`;}).join("")}</div>${rows.length>listLimit?`<button class="btn ghost" id="moreL">${L("Mehr anzeigen","Show more")} (${rows.length-listLimit})</button>`:""}`:`<div class="empty">${L("Kein Wort gefunden.","No word found.")}</div>`;
+  $("#res").innerHTML=rows.length?`<div class="list">${rows.slice(0,listLimit).map(w=>{const c=DB.cards[w.id],k=!!(c&&c.known);return `<div class="li-row ${k?"known":""}" id="r${w.id}"><button class="li" data-w="${w.id}"><span class="pic th${bildSvg(w.id)?"":" none"}" data-th="${w.id}">${bildSvg(w.id)}</span><span class="tx"><span class="d">${head(w)}</span><span class="e">${esc(w.en)}</span></span>${DB.miss[w.id]?`<span class="lv miss">${L("Fehler","mistake")}</span>`:""}<span class="lv ${c?(k?"kw":"l"+c.lv):""}">${lvTxt(c)}</span></button><button class="kn" data-kn="${w.id}" aria-pressed="${k}" aria-label="${L("Kenne ich schon","I know this")}"><i>✓</i></button></div>`;}).join("")}</div>${rows.length>listLimit?`<button class="btn ghost" id="moreL">${L("Mehr anzeigen","Show more")} (${rows.length-listLimit})</button>`:""}`:`<div class="empty">${L("Kein Wort gefunden.","No word found.")}</div>`;
   document.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>detail(+b.dataset.w));
   document.querySelectorAll("[data-kn]").forEach(b=>b.onclick=()=>{
     const id=+b.dataset.kn, on=!isKnown(id); setKnown(id,on);
@@ -742,6 +743,7 @@ function drawList(){
     lv.className="lv "+(c?(c.known?"kw":"l"+c.lv):""); lv.textContent=!c?L("neu","new"):c.known?L("bekannt","known"):c.lv>=4?L("sicher","secure"):L("Stufe ","Level ")+c.lv;
   });
   const m=$("#moreL"); if(m) m.onclick=()=>{listLimit+=120;drawList();};
+  listPhotos();
 }
 function detail(id){
   const w=BY[id], c=DB.cards[id];
