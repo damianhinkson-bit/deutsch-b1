@@ -44,7 +44,17 @@ function shrinkPhoto(file){
 const kb=n=>Math.max(1,Math.round(n/1024))+" KB";
 
 /* ---------- word card ---------- */
-function bildSvg(id){ return (typeof BILDER!=="undefined"&&BILDER[id])?`<svg viewBox="0 0 120 80" aria-hidden="true">${BILDER[id]}</svg>`:""; }
+function bildSvg(id){
+  if(typeof BILDER!=="undefined"&&BILDER[id]) return `<svg viewBox="0 0 120 80" aria-hidden="true">${BILDER[id]}</svg>`;
+  const n=typeof IKON_WORD!=="undefined"&&IKON_WORD[id];
+  return n&&IKON[n]?`<svg viewBox="0 0 120 80" aria-hidden="true"><g class="ik" transform="translate(31 11) scale(2.4)">${IKON[n]}</g></svg>`:"";
+}
+// study cards: drawing or icon right away, your own photo instead once it has loaded (no buttons here)
+function showPhoto(id){
+  fotoGet(id).then(b=>{ const slot=$("#wpic"); if(!b||!slot||slot.dataset.id!=String(id)) return;
+    if(_picURL) URL.revokeObjectURL(_picURL); _picURL=URL.createObjectURL(b);
+    slot.innerHTML=`<img src="${_picURL}" alt="">`; slot.classList.add("foto"); slot.hidden=false; }).catch(()=>{});
+}
 // the picture slot inside the card: shows the drawing right away, your photo replaces it once loaded
 function picSlot(w){ const s=bildSvg(w.id); return `<div class="pic" id="wpic" data-id="${w.id}"${s?"":" hidden"}>${s}</div>`; }
 function picButtons(){ return `<input type="file" accept="image/*" id="picIn" hidden><div id="picBtns"></div>`; }
