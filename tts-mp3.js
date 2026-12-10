@@ -129,13 +129,13 @@ function voicePhonemes(text) {
   });
 }
 
-async function voiceSentence(text) {
+async function voiceSentence(text, ls) {
   const { ort, sess, cfg } = VOICE, ids = await voicePhonemes(text);
   const inf = cfg.inference || {};
   const feeds = {
     input: new ort.Tensor("int64", BigInt64Array.from(ids.map(BigInt)), [1, ids.length]),
     input_lengths: new ort.Tensor("int64", BigInt64Array.from([BigInt(ids.length)]), [1]),
-    scales: new ort.Tensor("float32", Float32Array.from([inf.noise_scale ?? 0.667, inf.length_scale ?? 1, inf.noise_w ?? 0.8]), [3])
+    scales: new ort.Tensor("float32", Float32Array.from([inf.noise_scale ?? 0.667, ls ?? inf.length_scale ?? 1, inf.noise_w ?? 0.8]), [3])
   };
   if (cfg.num_speakers > 1) feeds.sid = new ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
   const out = await sess.run(feeds);
@@ -178,7 +178,7 @@ function bindVoiceCtl() {
   const note = document.getElementById("vcNote"), bh = document.getElementById("vcBtn"); if (!note || !bh) return;
   const show = got => {
     if (!note.isConnected) return;
-    if (got >= VOICE_TOTAL) { note.textContent = L(`Auf dem Handy gespeichert (${VOICE_MB} MB). MP3s gehen jetzt offline.`, `Saved on your phone (${VOICE_MB} MB). MP3s now work offline.`) + " ✓"; bh.innerHTML = ""; return; }
+    if (got >= VOICE_TOTAL) { if (typeof AV !== "undefined") AV.ok = true; note.textContent = L(`Auf dem Handy gespeichert (${VOICE_MB} MB). MP3s gehen jetzt offline.`, `Saved on your phone (${VOICE_MB} MB). MP3s now work offline.`) + " ✓"; bh.innerHTML = ""; return; }
     note.textContent = got > 0 ? L(`${Math.round(got / 1e6)} von ${VOICE_MB} MB gespeichert. Am besten im WLAN weiterladen.`, `${Math.round(got / 1e6)} of ${VOICE_MB} MB saved. Best to finish on Wi-Fi.`) : L(`Noch nicht geladen (${VOICE_MB} MB, einmalig). Am besten im WLAN.`, `Not downloaded yet (${VOICE_MB} MB, once). Best on Wi-Fi.`);
     bh.innerHTML = `<button class="btn petrol" id="vcGo">${got > 0 ? L("Weiterladen", "Continue download") : L("Stimme jetzt laden", "Download voice now")}</button>`;
     document.getElementById("vcGo").onclick = run;

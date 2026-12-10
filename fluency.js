@@ -119,11 +119,11 @@ function listenRound(o) {
 }
 /* wait until the app has finished speaking, then go on */
 function afterSpeech(cb) {
-  const sy = getSynth(); if (!sy) { cb(); return; }
+  const sy = getSynth(), app = typeof appVoiceOn === "function" && appVoiceOn(); if (!sy && !app) { cb(); return; }
   let quiet = 0, n = 0;
   const t = setInterval(() => {
     n++;
-    let busy = false; try { busy = sy.speaking || sy.pending; } catch (e) { }
+    let busy = app && avBusy(); try { busy = busy || (sy && (sy.speaking || sy.pending)); } catch (e) { }
     quiet = busy ? 0 : quiet + 1;
     if ((n > 3 && quiet >= 2) || n > 100) { clearInterval(t); cb(); }
   }, 150);

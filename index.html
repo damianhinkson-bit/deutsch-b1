@@ -434,9 +434,10 @@ function getSynth(){try{return (typeof window!=="undefined"&&window.speechSynthe
 function loadVoices(){const s=getSynth();if(!s)return;try{const v=s.getVoices()||[];deVoice=v.find(x=>/^de[-_]DE/i.test(x.lang))||v.find(x=>/^de/i.test(x.lang))||null;}catch(e){}}
 (function(){const s=getSynth();if(s){loadVoices();try{s.onvoiceschanged=loadVoices;}catch(e){}}})();
 const TTS = !!getSynth() && typeof SpeechSynthesisUtterance!=="undefined";
-function say(text,rate){const s=getSynth();if(!s||!text)return false;try{if(s.speaking||s.pending)s.cancel();if(!deVoice)loadVoices();const u=new SpeechSynthesisUtterance(text);u.lang="de-DE";if(deVoice)u.voice=deVoice;u.rate=rate||.9;u.volume=1;try{s.resume();}catch(e){}s.speak(u);return true;}catch(e){return false;}}
+function say(text,rate){if(!text)return false;if(typeof appVoiceOn==="function"&&appVoiceOn()){try{const s=getSynth();if(s&&(s.speaking||s.pending))s.cancel();}catch(e){}avSpeak(text,rate);return true;}return phoneSay(text,rate);}
+function phoneSay(text,rate){const s=getSynth();if(!s||!text)return false;try{if(s.speaking||s.pending)s.cancel();if(!deVoice)loadVoices();const u=new SpeechSynthesisUtterance(text);u.lang="de-DE";if(deVoice)u.voice=deVoice;u.rate=rate||.9;u.volume=1;try{s.resume();}catch(e){}s.speak(u);return true;}catch(e){return false;}}
 function autoSay(t){ if(DB.autoSay!==false) say(t); }
-function hush(){const s=getSynth();if(s)try{s.cancel();}catch(e){}}
+function hush(){if(typeof avStop==="function")avStop();const s=getSynth();if(s)try{s.cancel();}catch(e){}}
 
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
@@ -1010,7 +1011,7 @@ function mehr(){
    <div class="h2">${L("Fehler","Mistakes")}</div>${missLevelCtl()}
    <p class="muted small">${missCount()} ${L("Wörter mit Fehlern gemerkt. Jede richtige Antwort baut einen Fehler wieder ab.","words with mistakes remembered. Each right answer removes one again.")}</p>
    ${missCount()?`<button class="btn ghost" id="clrMiss">${L("Gemerkte Fehler löschen","Clear remembered mistakes")}</button>`:""}
-   <div class="h2">${L("Ton","Sound")}</div>${sayToggle()}
+   <div class="h2">${L("Ton","Sound")}</div>${sayToggle()}${typeof avRow==="function"?avRow():""}
    ${TTS?`<button class="row-sw" id="sndTest"><span class="tx"><b>${L("Ton testen","Test sound")}</b><span class="muted small">${L("Tippe hier. Du solltest „Guten Morgen“ hören.","Tap here. You should hear “Guten Morgen”.")}</span></span><span class="spk">${ICON.spk}</span></button>`:`<div class="tts-note">${L("Ton ist in dieser Ansicht nicht verfügbar. Öffne die App in Chrome, dann funktionieren Vorlesen und Hören.","Sound isn't available in this view. Open the app in Chrome and reading aloud will work.")}</div>`}
    ${typeof vnMehrRow==="function"?vnMehrRow():""}
    ${typeof voiceCtl==="function"?voiceCtl():""}
@@ -1034,6 +1035,7 @@ function mehr(){
   $("#setGo").onclick=()=>startNew();
   $("#myGo").onclick=()=>myListPage(mehr);
   $("#shkSw").onclick=()=>{DB.shk=!DB.shk;save();toast(DB.shk?L("Handwerker-Modus an","Handyman mode on"):L("Handwerker-Modus aus","Handyman mode off"));const sy=window.scrollY;mehr();window.scrollTo(0,sy);};
+  if(typeof bindAvRow==="function") bindAvRow(mehr);
   const st=$("#sndTest"); if(st) st.onclick=()=>{ if(!say("Guten Morgen")) toast(NO_SOUND()); };
   document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{ DB.lang=b.dataset.lang; save(); renderTabs(); mehr(); });
   const cm=$("#clrMiss"); if(cm) cm.onclick=()=>{ DB.miss={}; save(); toast(L("Fehler gelöscht","Mistakes cleared")); mehr(); };
@@ -1053,6 +1055,7 @@ function mehr(){
 <script src="fluency.js"></script>
 <script src="sprechen.js"></script>
 <script src="tts-mp3.js"></script>
+<script src="appvoice.js"></script>
 <script src="voicenotes.js"></script>
 <script src="pron.js"></script>
 <script src="bilder.js"></script>

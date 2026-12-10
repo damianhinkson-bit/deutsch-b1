@@ -365,6 +365,7 @@ function prPlayUrl(url) {
 }
 function prSpeak(text, rate) {
   return new Promise(res => {
+    if (text && typeof appVoiceOn === "function" && appVoiceOn()) { try { getSynth() && getSynth().cancel(); } catch (e) { } avSpeak(text, rate || .85).then(() => res(), () => res()); return; }
     const s = getSynth(); if (!s || !text) { res(); return; }
     let done = false; const fin = () => { if (!done) { done = true; res(); } };
     try {

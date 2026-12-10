@@ -2469,6 +2469,8 @@ function loadVoices(){
 }
 function ttsAvailable(){ return !!getSynth(); }
 function speak(text){
+  // inside the B1 app: use its voice (the app's own German voice when that is switched on)
+  try { if (window.parent !== window && typeof window.parent.say === "function") { window.parent.say(text, 0.92); return; } } catch (e) {}
   const synth = getSynth(); if (!synth || !text) return;
   try {
     synth.cancel();
