@@ -294,8 +294,12 @@ function planSortRead(raw) {
   let n = 0;
   body.split("\n").forEach(l => {
     const m = l.replace(/^\s*(?:[-–•*]|\d+[.)])\s*/, "").match(/^(.+?)\s*\|\s*(?:stufe\s*)?([0-5])\b/i); if (!m) return;
-    const name = m[1].replace(/\s*\([^()]*\)\s*$/, "").replace(/^[„“"]|[“”"]$/g, "").trim();
-    const id = patFind(name, true); if (id) { DB.pats[id].rung = +m[2]; n++; }
+    // names can end in their own brackets ("„mit“ + Dativ (meiner Frau)"), and Claude may add the English in brackets:
+    // try the name as given first, then with one or two bracket groups taken off the end
+    const raw = m[1].trim(), cut = t => t.replace(/\s*\((?:[^()]|\([^()]*\))*\)\s*$/, "").trim();
+    let id = null;
+    for (const t of [raw, cut(raw), cut(cut(raw))]) { id = patFind(t, true) || patFind(t.replace(/^[„“"]|[“”"]$/g, ""), true); if (id) break; }
+    if (id) { DB.pats[id].rung = +m[2]; n++; }
   });
   if (n) { delete DB.plan.rung; save(); }
   return n;
