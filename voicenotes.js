@@ -37,7 +37,7 @@ const vnId = (atomId, which) => `${atomId}:${which}`;
 /* called when an atom is deleted */
 function vnDelAtom(atomId) { return vnAll().then(l => Promise.all(l.filter(r => r.atomId === atomId).map(r => vnDel(r.id)))).catch(() => { }); }
 
-const vnKind = r => r.which === "up" ? L("B1-Version", "B1 version") : r.which === "mine" ? L("Mein Text", "My text") : r.which === "pron" ? L("Aussprache-Lektion", "Pronunciation lesson") : r.which === "prons" ? L("Aussprache: alle Wörter", "Pronunciation: all words") : L("Vom Handy", "From your phone");
+const vnKind = r => r.which === "up" ? L("B1-Version", "B1 version") : r.which === "mine" ? L("Mein Text", "My text") : r.which === "pron" ? L("Aussprache-Lektion", "Pronunciation lesson") : r.which === "prons" ? L("Aussprache: alle Wörter", "Pronunciation: all words") : r.which === "read" ? L("Lesetext", "Reading story") : L("Vom Handy", "From your phone");
 const vnTime = s => `${Math.floor((s || 0) / 60)}:${String(Math.round(s || 0) % 60).padStart(2, "0")}`;
 const vnDay = t => { try { return new Date(t).toLocaleDateString(EN() ? "en-GB" : "de-DE", { day: "numeric", month: "short" }); } catch (e) { return ""; } };
 const VN_IC = {

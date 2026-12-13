@@ -235,6 +235,7 @@ function aktiv() {
     ${item("mSp", "🎙", L("Sprechen", "Speaking"), L(`${SPRECHEN.length} Aufgaben · ${spN} geübt`, `${SPRECHEN.length} tasks · ${spN} practised`))}
     ${item("mSw", "✎", L("Schreiben", "Writing"), L(`${SCHREIBEN.length} Aufgaben und freies Schreiben · ${swN} geschrieben`, `${SCHREIBEN.length} tasks plus free writing · ${swN} written`))}
     ${item("mAt", ad || act || "0", L("Atome", "Atoms"), act ? L(`${ad} fällig · ${act} aktiv`, `${ad} due · ${act} active`) : L("Deine korrigierten Texte als Wiederholung", "Your corrected texts, for review"))}
+    ${typeof lsHub === "function" ? item("mLs", "📖", L("Lesen", "Reading"), lsMenuSub()) : ""}
     ${typeof vnPage === "function" ? item("mVn", "▶", L("Sprachnotizen", "Voice notes"), `<span id="mVnN">${L("Deine MP3s von Atomen anhören", "Listen to your MP3s from atoms")}</span>`) : ""}
     ${typeof prPage === "function" ? item("mPr", "Aa", L("Aussprache", "Pronunciation"), prMenuSub()) : ""}
     ${item("mV", vD || "Vp", L("Verben mit Präpositionen", "Verbs with prepositions"), L(`${VERBEN.length} Verben · ${vD} fällig`, `${VERBEN.length} verbs · ${vD} due`))}
@@ -246,6 +247,7 @@ function aktiv() {
   shell(L("Aktiv", "Active"), body, { redraw: aktiv, noLevel: true });
   const h = $("#hAtoms"); if (h) h.onclick = () => startAtomReview(atomsDue().map(a => a.id));
   $("#mSp").onclick = () => spHub(); $("#mSw").onclick = () => swHub(); $("#mAt").onclick = () => atomsHub();
+  const ls = $("#mLs"); if (ls) ls.onclick = () => lsFromAktiv();
   const vn = $("#mVn"); if (vn) { vn.onclick = () => vnPage(() => go("aktiv"), L("Aktiv", "Active")); vnAll().then(l => { const n = $("#mVnN"); if (n && l.length) n.textContent = L(`${l.length} gespeichert · anhören`, `${l.length} saved · listen`); }); }
   const pr = $("#mPr"); if (pr) pr.onclick = () => prPage({ label: L("Aktiv", "Active"), fn: () => go("aktiv") });
   $("#mV").onclick = () => deckHub("v"); $("#mR").onclick = () => deckHub("r");
