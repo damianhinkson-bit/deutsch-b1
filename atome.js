@@ -257,13 +257,15 @@ function atomsReady() {
   DB.atoms.forEach(syncAtom);
   if (changed) save();
 }
-function patFind(name, noCreate, en) {
+function patFind(name, noCreate, en, rung) {
   const n = pNorm(name); if (!n) return null;
-  for (const id in DB.pats) if (pNorm(DB.pats[id].name) === n) { if (en && !DB.pats[id].en) DB.pats[id].en = en; return id; }
+  const setR = id => { if (rung != null && rung >= 0 && rung <= 5) DB.pats[id].rung = rung; };
+  for (const id in DB.pats) if (pNorm(DB.pats[id].name) === n) { if (en && !DB.pats[id].en) DB.pats[id].en = en; setR(id); return id; }
   if (noCreate) return null;
   const id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   DB.pats[id] = { name: String(name).trim(), made: today(), ev: [] };
   if (en) DB.pats[id].en = en;
+  setR(id);
   return id;
 }
 function patName(id) { return DB.pats[id] ? DB.pats[id].name : ""; }
@@ -303,7 +305,8 @@ function claudePrompt(ctx) {
   P.push("1. (korrigierter Satz mit den korrigierten Stellen in [eckigen Klammern]) | (englische Bedeutung) | (2–4 Stichwörter in der Grundform, ohne die korrigierten Stellen)");
   P.push("(ein Satz pro Zeile, nummeriert; geratene Sätze mit (?) am Ende des deutschen Satzes)");
   P.push("FEHLERMUSTER:");
-  P.push("- (ein Muster pro Zeile: deutscher Name | englischer Name (Satznummern), z. B. „Verb an Position 2 | Verb in second position (Sätze 1, 3)“)");
+  P.push("- (ein Muster pro Zeile: deutscher Name | englischer Name | Stufe (Satznummern), z. B. „Verb an Position 2 | Verb in second position | 2 (Sätze 1, 3)“)");
+  P.push(LADDER_PROMPT);
   P.push("UMFORMEN:");
   P.push("- (3 kurze Aufgaben zum Umformen für spätere Wiederholungen, z. B. „im Perfekt“ oder „aus Sicht von Anna“)");
   P.push("B1-VERSION:");
@@ -359,8 +362,13 @@ function parseClaude(raw) {
     let name = (mm ? x.slice(0, mm.index) : x).trim(), en = "";
     if (/^[„“"].*[“”"]$/.test(name)) name = name.slice(1, -1).trim();
     const bar = name.split(/\s+\|\s+|\s*\|\s*/);
-    if (bar.length > 1) { name = bar[0].trim(); en = bar.slice(1).join(" ").trim(); }
-    return { name, en, nums };
+    let rung = null;
+    if (bar.length > 1) {
+      name = bar[0].trim();
+      const rest = bar.slice(1).map(t => t.trim()).filter(t => { const m = t.match(/^(?:stufe|step|leiter)?\s*([0-5])$/i); if (m && rung == null) { rung = +m[1]; return false; } return true; });
+      en = rest.join(" ").trim();
+    }
+    return { name, en, nums, rung };
   }).filter(x => x.name);
   const up = out["B1-VERSION"] && !isPh(out["B1-VERSION"]) ? lines(out["B1-VERSION"]).join("\n") : "";
   const title = out.TITEL && !isPh(out.TITEL) ? lines(out.TITEL)[0].replace(/^[„“"]|[“”"]$/g, "").trim() : "";
@@ -369,10 +377,12 @@ function parseClaude(raw) {
 
 /* ---------- the atom editor (after a correction, and for "Bearbeiten") ---------- */
 /* st = { t, sents:[{de,en,kw,g,pn:[names]}], pats:[names], tr:[], up } */
-const PAT_EN = {};
+const PAT_EN = {}, PAT_RUNG = {};
+/* the word-order ladder (natural order of German word order): every mistake pattern gets a step, 0 = not word order */
+const LADDER_PROMPT = "(Stufe = Wortstellungs-Leiter: 1 einfache Sätze, Subjekt–Verb–Objekt · 2 etwas anderes vorne, Verb bleibt auf Position 2 · 3 Perfekt: Partizip ans Ende · 4 Modalverb oder trennbares Verb: zweiter Teil ans Ende · 5 Nebensatz mit weil, dass, wenn …: Verb ganz ans Ende · 0 keine Wortstellung, z. B. Endungen, Artikel, Kasus, Wortwahl)";
 function stateFromParse(p, title) {
   const names = p.fp.map(x => x.name);
-  p.fp.forEach(x => { if (x.en) PAT_EN[pNorm(x.name)] = x.en; });
+  p.fp.forEach(x => { if (x.en) PAT_EN[pNorm(x.name)] = x.en; if (x.rung != null) PAT_RUNG[pNorm(x.name)] = x.rung; });
   return {
     t: title || p.title || autoTitle(p.sents), pm: p.pm || [], tr: p.tr.slice(), up: p.up || "", pats: names.slice(),
     sents: p.sents.map((s, i) => ({ de: s.de, o: plain(s.de), en: s.en, kw: s.kw, g: !!s.g, pn: p.fp.filter(f => !f.nums.length || f.nums.includes(i + 1)).map(f => f.name) }))
@@ -443,7 +453,7 @@ function buildSents(st, oldSents) {
     const o = s.box != null ? s : oldSents && oldSents[i] ? oldSents[i] : null;
     const x = {
       de: stripGuess(s.de), en: (s.en || "").trim(), kw: (s.kw || "").trim(),
-      fp: [...new Set(s.pn.filter(n => st.pats.some(p => pNorm(p) === pNorm(n))).map(n => patFind(n, false, PAT_EN[pNorm(n)])))].filter(Boolean),
+      fp: [...new Set(s.pn.filter(n => st.pats.some(p => pNorm(p) === pNorm(n))).map(n => patFind(n, false, PAT_EN[pNorm(n)], PAT_RUNG[pNorm(n)])))].filter(Boolean),
       box: o ? o.box : 0, due: o ? o.due || "" : "", last: o ? o.last || 0 : 0, wait: o ? !!o.wait : true, paused: o ? !!o.paused : false,
       pend: (s.pend || "").trim()
     };
@@ -458,7 +468,7 @@ function buildSents(st, oldSents) {
 function newAtomFrom(st, ctx) {
   atomsReady();
   const sents = buildSents(st);
-  st.pats.forEach(n => patFind(n, false, PAT_EN[pNorm(n)]));
+  st.pats.forEach(n => patFind(n, false, PAT_EN[pNorm(n)], PAT_RUNG[pNorm(n)]));
   const a = { id: "a" + Date.now().toString(36), t: st.t.trim() || ctx.title || L("Mein Text", "My text"), k: ctx.kindKey || "frei", task: ctx.task || "", cue: ctx.cue || "", orig: ctx.text || "",
     corr: sents.map(s => plain(s.de)).join(" "), sents, tr: st.tr, up: st.up, pm: smStamp(st.pm || []), box: 0, due: "9999-12-31", made: today(), hist: [], ti: 0, done: false, v: 3 };
   DB.atoms.push(a); admitWaiting(); syncAtom(a); save();
@@ -503,7 +513,7 @@ function fixPrompt(a) {
   if (shkLine()) P.push(shkLine(), "");
   P.push("Antworte am Ende mit genau diesen Blöcken, in dieser Reihenfolge und ohne Text danach:");
   P.push("SÄTZE:", "1. (Satz, korrigierte Stellen in [eckigen Klammern]) | (englische Bedeutung) | (2–4 Stichwörter in der Grundform, ohne die korrigierten Stellen)", `(genau ${a.sents.length} Zeilen, gleiche Nummern und Reihenfolge wie oben)`);
-  P.push("FEHLERMUSTER:", "- (ein Muster pro Zeile: deutscher Name | englischer Name (Satznummern))");
+  P.push("FEHLERMUSTER:", "- (ein Muster pro Zeile: deutscher Name | englischer Name | Stufe (Satznummern))", LADDER_PROMPT);
   P.push("UMFORMEN:", "- (3 kurze Aufgaben zum Umformen für spätere Wiederholungen, passend zu den neuen Sätzen)");
   P.push("B1-VERSION:", a.fromUp ? "(der ganze Text noch eine Stufe höher: natürlich, gutes B1, gern mit etwas reicheren Verbindungen und Wörtern)" : "(der ganze Text mit den neuen Sätzen, eine Stufe besser, natürlich und auf B1-Niveau)");
   satzmusterPromptLines(P);
@@ -541,7 +551,7 @@ function fixBlock(host, a, after, opt) {
     if (todo.length && !whole) { toast(L(`Ich brauche genau ${a.sents.length} Sätze. Bitte die ganze Antwort einfügen.`, `I need exactly ${a.sents.length} sentences. Please paste the whole reply.`)); return; }
     if (!todo.length && !r.up && !r.hasFp && !r.pm.length) { toast(L("Ich finde die Blöcke nicht. Bitte die ganze Antwort einfügen.", "I can't find the blocks. Please paste the whole reply.")); return; }
     todo.forEach(i => { const s = a.sents[i], x = r.sents[i]; const changed = plain(x.de) !== plain(s.de); s.de = x.de; s.en = x.en || s.en; s.kw = x.kw || s.kw; delete s.pend; delete s.chk; if (changed && isLive(s)) { place(s, 1); s.last = 0; } else if (changed && s.paused && s.box >= 1 && s.box <= 5) { s.box = 1; s.last = 0; } });
-    if (r.hasFp) a.sents.forEach((s, i) => { s.fp = [...new Set(r.fp.filter(f => !f.nums.length || f.nums.includes(i + 1)).map(f => patFind(f.name, false, f.en)))].filter(Boolean); });
+    if (r.hasFp) a.sents.forEach((s, i) => { s.fp = [...new Set(r.fp.filter(f => !f.nums.length || f.nums.includes(i + 1)).map(f => patFind(f.name, false, f.en, f.rung)))].filter(Boolean); });
     if (r.tr.length) a.tr = r.tr.slice();
     if (r.pm.length) a.pm = smStamp(r.pm);
     a.corr = a.sents.map(x => plain(x.de)).join(" ");

@@ -60,11 +60,13 @@ function wkRange(end) { const out = []; for (let i = 6; i >= 0; i--) out.push(ad
 function wkStats(end) {
   const days = wkRange(end), set = new Set(days), lg = DB.log || {};
   const act = {}; days.forEach(d => act[d] = 0);
+  const tmin = {};
   let words = 0, wr = 0, wo = 0, ar = 0, ao = 0, pa = 0, po = 0, lr = 0, lq = 0, lo = 0, lm = 0;
   days.forEach(d => {
     const n = (DB.days || {})[d] || 0; words += n; act[d] += n;
     const l = lg[d] || {}; wr += l.wr || 0; wo += l.wo || 0; act[d] += l.wr || 0;
     if (l.ar) { ar += l.ar; ao += l.ao || 0; act[d] += l.ar; }
+    if (l.tm) Object.keys(l.tm).forEach(k => { tmin[k] = (tmin[k] || 0) + l.tm[k] / 60; });
     if (l.lq) { lr += l.lr || 0; lq += l.lq; lo += l.lo || 0; lm += l.lm || 0; act[d] += l.lq; }
   });
   // atom reviews before the log existed: from each atom's history (counts Easy only, so it's a low estimate)
@@ -79,7 +81,7 @@ function wkStats(end) {
   // secure words: today's (or the week's last) snapshot minus the one from before the week
   const snapAt = d => { const ks = Object.keys(lg).filter(k => k <= d && lg[k].sec != null).sort(); return ks.length ? lg[ks[ks.length - 1]].sec : null; };
   const secEnd = end === today() ? secureAll() : snapAt(end), secStart = snapAt(addDays(end, -7));
-  return { days, act, practised, words, wr, wo, ar, ao, pa, po, lr, lq, lo, lm, readPct: lq ? lo / lq : null,
+  return { days, act, practised, words, wr, wo, ar, ao, pa, po, lr, lq, lo, lm, readPct: lq ? lo / lq : null, tmin, tmTot: Object.values(tmin).reduce((k, v) => k + v, 0),
     atomPct: ar ? ao / ar : null, patPct: pa ? po / pa : null, wordPct: wr ? wo / wr : null,
     secEnd, secGain: secEnd != null && secStart != null ? secEnd - secStart : null };
 }
@@ -148,6 +150,7 @@ function weekPage() {
       ${row(L("Sichere Wörter", "Words secure"), s.secGain != null ? (s.secGain >= 0 ? "+" : "") + s.secGain : "–", p.secGain != null ? (p.secGain >= 0 ? "+" : "") + p.secGain : "–", wkChg(c.m.sec), s.secGain != null ? L(`jetzt ${s.secEnd} auf Stufe 4–5`, `${s.secEnd} at level 4–5 now`) : L(`jetzt ${secureAll()} · Vergleich ab nächster Woche`, `${secureAll()} now · comparison from next week`))}
       ${row(L("Atom-Sätze richtig", "Atom reviews right"), wkPct(s.atomPct), wkPct(p.atomPct), wkChg(c.m.atom), L(`${s.ar} Sätze bewertet · Okay oder Leicht`, `${s.ar} sentences rated · OK or Easy`))}
       ${row(L("Fehlermuster richtig", "Mistake patterns right"), wkPct(s.patPct), wkPct(p.patPct), wkChg(c.m.pat), L(`${s.pa} Versuche`, `${s.pa} attempts`))}
+      ${row(L("Lernzeit", "Study time"), s.tmTot ? Math.round(s.tmTot) + " Min." : "–", p.tmTot ? Math.round(p.tmTot) + " Min." : "–", "", s.tmTot && typeof AREA_TXT !== "undefined" ? Object.keys(s.tmin).filter(k => AREA_TXT[k] && s.tmin[k] >= 1).map(k => (EN() ? AREA_TXT[k][1] : AREA_TXT[k][0]) + " " + Math.round(s.tmin[k])).join(" · ") : L("vom Tagesplan gezählt", "counted by the daily plan"))}
       ${row(L("Lesen", "Reading"), s.lr ? `${s.lr} · ${wkPct(s.readPct)}` : "–", p.lr ? `${p.lr} · ${wkPct(p.readPct)}` : "–", "", s.lr ? L(`${s.lm} Min. · Fragen richtig`, `${s.lm} min · questions right`) : L("Geschichten · Fragen richtig", "stories · questions right"))}
       ${row(L("Neue Wörter", "New words"), s.words, p.words, "")}
       ${row(L("Wort-Wiederholungen", "Word reviews"), s.wr ? `${s.wr} · ${wkPct(s.wordPct)}` : "–", p.wr ? `${p.wr} · ${wkPct(p.wordPct)}` : "–", "", L("richtig beim ersten Versuch", "right first time"))}

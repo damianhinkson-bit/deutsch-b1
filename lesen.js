@@ -503,6 +503,7 @@ function lsPrompt(lvl, topic) {
   if (typeof shkLine === "function" && shkLine()) P.push(shkLine());
   if (setW.length) P.push("Diese Wörter lerne ich gerade. Benutze jedes mindestens einmal, natürlich im Text: " + setW.map(id => full(BY[id])).join(", "));
   if (miss.length) P.push("Diese Wörter mache ich oft falsch, bitte auch einbauen: " + miss.map(id => full(BY[id])).join(", "));
+  if (typeof planRungLine === "function" && planRungLine()) P.push(planRungLine());
   if (pat) P.push(`Mein schwächstes Fehlermuster: „${pat}“. Bau in jeden Text ein paar Sätze ein, die diese Struktur richtig zeigen.`);
   P.push("Die Texte sollen interessant sein und konkrete Details haben (Zahlen, Zeiten, Orte, Namen), damit man Fragen dazu stellen kann. Wie in der Goethe-Prüfung: Die Fragen folgen der Reihenfolge im Text, bei RF ist etwa die Hälfte falsch, falsche MC-Antworten sind plausibel.");
   P.push(`Fragen pro Text: ${LS_RULES[lvl][1]}.`);

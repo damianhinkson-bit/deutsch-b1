@@ -563,6 +563,7 @@ function home(){
   }
   const body=`
    <div class="date">${esc(dateTxt)}</div>
+   ${typeof planCard==="function"?planCard():""}
    ${typeof weekCard==="function"?weekCard():""}
    <button class="hero alt" id="goNew"><span class="ic" ${S?'style="font-size:17px;letter-spacing:-.5px"':""}>${heroIc}</span><span><span class="tt">${heroT}</span><span class="ss">${heroS}</span></span></button>
    ${introducedSince(today()).length?`<button class="hero ghosty" id="drillT"><span class="ic">${introducedSince(today()).length}</span><span><span class="tt">${L("Heutige neue Wörter üben","Drill today's new words")}</span><span class="ss">${L("In jeder Art: Paare, Hören, Artikel, Schreiben, Verstehen.","Every way: pairs, listening, articles, writing, meaning.")}</span></span></button>`:""}
@@ -577,7 +578,7 @@ function home(){
   shell(`${LV()}-Wortschatz`,body,{redraw:home});
   $("#goNew").onclick=()=>startNew();
   const dt=$("#drillT"); if(dt) dt.onclick=drillToday;
-  bindAtomeHome(); bindQuickHome(); if(typeof bindLesenHome==="function") bindLesenHome();
+  bindAtomeHome(); bindQuickHome(); if(typeof bindLesenHome==="function") bindLesenHome(); if(typeof bindPlanCard==="function") bindPlanCard();
   if(typeof bindWeekCard==="function") bindWeekCard();
   document.querySelectorAll("[data-theme-open]").forEach(b=>b.onclick=()=>{listTheme=b.dataset.themeOpen;go("liste");});
   document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{ const sc=$("#app").scrollTop, wy=window.scrollY; moveTheme(b.dataset.t,+b.dataset.mv); home(); $("#app").scrollTop=sc; window.scrollTo(0,wy); });
@@ -1065,6 +1066,7 @@ function mehr(){
 <script src="lesen-data.js"></script>
 <script src="lesen.js"></script>
 <script src="dashboard.js"></script>
+<script src="plan.js"></script>
 <script>renderTabs(); go("home"); try{ if(/[?&]go=atoms\b/.test(location.search)){ history.replaceState(history.state,"",location.pathname); route="aktiv"; renderTabs(); atomsHub(); } }catch(e){}</script>
 
 <script>
