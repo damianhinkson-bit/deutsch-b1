@@ -199,17 +199,87 @@ function lsHub() {
 function lsFindDe(q) {
   const n = norm(String(q || "")).replace(/^(der|die|das)\s+/, ""); if (!n) return null;
   const base = w => norm(w.de.replace(/\s*\(.*?\)\s*/g, " ")).replace(/^sich\s+/, "");
-  const ok = w => { const b = base(w); return b === n || b.split("/").map(x => x.trim()).includes(n); };
-  const lv = W.find(w => w.lvl === DB.level && ok(w)); if (lv) return lv.id;
-  const any = W.find(ok); return any ? any.id : null;
+  const exact = w => base(w) === n, ok = w => { const b = base(w); return b === n || b.split("/").map(x => x.trim()).includes(n); };
+  for (const f of [exact, ok]) { // a word that is exactly "sein" beats "pensioniert werden/sein"
+    const lv = W.find(w => w.lvl === DB.level && f(w)); if (lv) return lv.id;
+    const any = W.find(f); if (any) return any.id;
+  }
+  return null;
+}
+/* verb forms → base form. A2/B1 verbs bring their own forms ("friert, fror, hat gefroren");
+   A1 verbs have none in the word list, so their irregular forms are listed here.
+   Regular forms (gesagt, sagte, abgeholt, kontrolliert) are worked out by rules in lsGuessId. */
+const LS_A1_FORMS = {
+  "abfahren": "fährt ab, fuhr ab, abgefahren", "abgeben": "gibt ab, gibst, gab ab, abgegeben", "anbieten": "bietet an, bot an, angeboten",
+  "anfangen": "fängt an, fing an, angefangen", "ankommen": "kommt an, kam an, angekommen", "anrufen": "ruft an, rief an, angerufen",
+  "anziehen": "zieht an, zog an, angezogen", "aufstehen": "steht auf, stand auf, aufgestanden", "aussehen": "sieht aus, sah aus, ausgesehen",
+  "aussteigen": "steigt aus, stieg aus, ausgestiegen", "ausziehen": "zieht aus, zog aus, ausgezogen", "beginnen": "beginnt, begann, begonnen",
+  "bekommen": "bekommt, bekam, bekommen", "bitten": "bittet, bat, gebeten", "bleiben": "bleibt, blieb, geblieben", "bringen": "bringt, brachte, gebracht",
+  "dürfen": "darf, darfst, durfte, gedurft", "einladen": "lädt ein, lud ein, eingeladen", "einsteigen": "steigt ein, stieg ein, eingestiegen",
+  "empfehlen": "empfiehlt, empfahl, empfohlen", "essen": "isst, aß, gegessen", "fahren": "fährt, fährst, fuhr, gefahren",
+  "fernsehen": "sieht fern, sah fern, ferngesehen", "finden": "findet, fand, gefunden", "fliegen": "fliegt, flog, geflogen",
+  "abfliegen": "fliegt ab, flog ab, abgeflogen", "geben": "gibt, gibst, gab, gegeben", "gefallen": "gefällt, gefiel, gefallen",
+  "gehen": "geht, ging, gegangen", "gewinnen": "gewinnt, gewann, gewonnen", "haben": "hat, hast, habt, hatte, gehabt",
+  "halten": "hält, hielt, gehalten", "heißen": "heißt, hieß, geheißen", "helfen": "hilft, hilfst, half, geholfen", "kennen": "kennt, kannte, gekannt",
+  "kennenlernen": "lernt kennen, lernte kennen, kennengelernt", "kommen": "kommt, kam, gekommen", "können": "kann, kannst, konnte, gekonnt",
+  "laufen": "läuft, lief, gelaufen", "lesen": "liest, las, gelesen", "liegen": "liegt, lag, gelegen", "mitbringen": "bringt mit, brachte mit, mitgebracht",
+  "mitkommen": "kommt mit, kam mit, mitgekommen", "mitnehmen": "nimmt mit, nahm mit, mitgenommen", "mögen": "mag, magst, mochte, gemocht",
+  "möchten": "möchte, möchtest", "müssen": "muss, musst, musste, gemusst", "nehmen": "nimmt, nimmst, nahm, genommen", "riechen": "riecht, roch, gerochen",
+  "scheinen": "scheint, schien, geschienen", "schlafen": "schläft, schlief, geschlafen", "schließen": "schließt, schloss, geschlossen",
+  "schreiben": "schreibt, schrieb, geschrieben", "schwimmen": "schwimmt, schwamm, geschwommen", "sehen": "sieht, siehst, sah, gesehen",
+  "sein": "bin, bist, ist, sind, seid, war, warst, wart, gewesen", "sitzen": "sitzt, saß, gesessen", "sollen": "soll, sollst, sollte, gesollt",
+  "sprechen": "spricht, sprichst, sprach, gesprochen", "stehen": "steht, stand, gestanden", "treffen": "trifft, triffst, traf, getroffen",
+  "trinken": "trinkt, trank, getrunken", "tun": "tut, tat, getan", "überweisen": "überweist, überwies, überwiesen", "umziehen": "zieht um, zog um, umgezogen",
+  "unterschreiben": "unterschreibt, unterschrieb, unterschrieben", "verstehen": "versteht, verstand, verstanden",
+  "werden": "wird, wirst, wurde, geworden, worden", "wissen": "weiß, weißt, wusste, gewusst", "wollen": "will, willst, wollte, gewollt", "weh tun": "tut weh, tat weh, wehgetan"
+};
+const LS_SEP = ["zurück", "zusammen", "weiter", "kennen", "statt", "fest", "fern", "nach", "frei", "her", "hin", "los", "mit", "vor", "weg", "auf", "aus", "ein", "durch", "um", "an", "ab", "zu", "bei", "da", "dar"];
+let LS_FORMS = null;
+function lsForms() {
+  if (LS_FORMS) return LS_FORMS;
+  LS_FORMS = {};
+  const add = (conj, id) => String(conj || "").replace(/\(.*?\)/g, " ").split(",").forEach(part => {
+    let t = part.trim().split(/\s+/).filter(x => !/^sich$/i.test(x));
+    if (t.length > 1 && /^(hat|ist|haben|sein)$/i.test(t[0])) t = t.slice(1); // "hat gefroren" → gefroren; a lone "ist" stays
+    if (!t.length) return;
+    // "biegt ab" is filed only as "abbiegt" (as in a Nebensatz): a bare "biegt" belongs to biegen, not abbiegen
+    const k = norm(t.length === 2 ? t[1] + t[0] : t[0]); if (k.length > 1 && !(k in LS_FORMS)) LS_FORMS[k] = id;
+  });
+  Object.keys(LS_A1_FORMS).forEach(inf => { const id = lsFindDe(inf); if (id != null) add(LS_A1_FORMS[inf], id); }); // A1 first: "war" is sein
+  W.filter(w => w.pos === "v" && w.conj).forEach(w => add(w.conj, w.id));
+  return LS_FORMS;
+}
+/* gesagt → sagen, abgeholt → abholen, kontrolliert → kontrollieren, sagte → sagen, angesehen → ansehen */
+function lsVerbTries(f) {
+  const out = [], inf = st => { if (st.length > 1) out.push(st + "en", st + "n"); };
+  const reg = x => { // what is left after ge-: sag-t, arbeit-et, seh-en
+    if (x.endsWith("et")) inf(x.slice(0, -2));
+    if (x.endsWith("t")) inf(x.slice(0, -1));
+    if (x.endsWith("en")) out.push(x);
+  };
+  if (f.startsWith("ge") && f.length > 5) reg(f.slice(2));
+  LS_SEP.forEach(p => {
+    if (!f.startsWith(p) || f.length < p.length + 4) return;
+    const rest = f.slice(p.length);
+    if (rest.startsWith("ge")) { const n = out.length; reg(rest.slice(2)); for (let i = n; i < out.length; i++) out[i] = p + out[i]; }
+    if (rest.endsWith("iert")) out.push(p + rest.slice(0, -1) + "en");
+  });
+  if (/iert(e|en|est|et)?$/.test(f)) out.push(f.replace(/iert(e|en|est|et)?$/, "ieren"));
+  const m = f.match(/^(.{2,}?)(e?te|e?ten|e?test|e?tet)$/); if (m) inf(m[1]); // Präteritum: sagte, arbeiteten
+  return out;
 }
 function lsGuessId(form) {
   const f = form.toLowerCase();
+  const fm = lsForms(), hit = t => { const k = norm(t); return k in fm ? fm[k] : null; };
+  if (lsFindDe(f) != null) return lsFindDe(f);
+  if (hit(f) != null) return hit(f);
   const tries = [f];
   ["innen", "ern", "en", "er", "es", "em", "e", "n", "s", "st", "t", "et"].forEach(e => { if (f.length > e.length + 2 && f.endsWith(e)) tries.push(f.slice(0, -e.length)); });
   tries.slice().forEach(t => { tries.push(t + "en", t + "n"); });
   tries.push(f.replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u"));
-  for (const t of tries) { const id = lsFindDe(t); if (id != null) return id; }
+  for (const t of tries) { const id = lsFindDe(t); if (id != null) return id; } // word-list words first (warte → warten)
+  for (const t of lsVerbTries(f)) { const id = lsFindDe(t) ?? hit(t); if (id != null) return id; } // then verb forms (gesagt → sagen)
+  for (const t of tries) { const id = hit(t); if (id != null) return id; } // then endings on verb forms (gingen → ging → gehen)
   return null;
 }
 function lsLookup(s, form) {
