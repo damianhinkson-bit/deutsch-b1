@@ -731,6 +731,7 @@ function patDetail(id) {
   const body = `<div class="hl"><span class="lab">${L("Letzte 12 Versuche", "Last 12 attempts")}</span>${patBar(st)}<div class="sub muted small" style="margin-top:6px">${patLine(st)}</div></div>
     <button class="btn primary" id="smGo">${patPm(id).length ? L(`Mit Satzmustern üben (${patPm(id).length})`, `Practise with swap drills (${patPm(id).length})`) : L("Satzmuster von Claude holen", "Get swap drills from Claude")}</button>
     ${patPm(id).length ? `<button class="btn ghost" id="smMoreP" style="margin-top:8px">${L("Mehr Satzmuster von Claude holen", "Get more swap drills from Claude")}</button>` : ""}
+    ${typeof skFromPat === "function" ? `<button class="btn ghost" id="skP" ${list.length ? "" : "disabled"} style="margin-top:8px">${L("Im Satzkreis üben (alle Formen)", "Practise in Satzkreis (all forms)")}</button>` : ""}
     <button class="btn ghost" id="go" ${list.length ? "" : "disabled"} style="margin-top:8px">${L(`Deine Sätze wiederholen (${Math.min(list.length, 10)})`, `Review your sentences (${Math.min(list.length, 10)})`)}</button>
     <p class="muted small">${L("Freies Üben: zählt für dein Muster, ändert aber nicht die Boxen deiner Atome.", "Free practice: it counts for the pattern but doesn't change your atoms' boxes.")}</p>
     <div class="sec-h">${L("Sätze mit diesem Muster", "Sentences with this pattern")}</div>
@@ -743,6 +744,7 @@ function patDetail(id) {
   $("#back").onclick = () => patsHub();
   $("#go").onclick = () => startPatPractice(id);
   $("#smGo").onclick = () => patSmGo(id, () => patDetail(id));
+  const skp = $("#skP"); if (skp) skp.onclick = () => skFromPat(id);
   const smp = $("#smMoreP"); if (smp) smp.onclick = () => patSmFetch([id], () => patDetail(id));
   $("#pnS").onclick = () => { const v = $("#pnN").value.trim(); if (!v) return; const ex = patFind(v, true); if (ex && ex !== id) { toast(L("Diesen Namen gibt es schon. Nutze „Zusammenführen“.", "That name exists already. Use “Merge”.")); return; } p.name = v; save(); toast(L("Umbenannt", "Renamed")); patDetail(id); };
   const g = $("#pnG"); if (g) g.onclick = () => { const into = $("#pnM").value; if (!DB.pats[into]) return; DB.pats[into].ev = DB.pats[into].ev.concat(p.ev).sort((x, y) => x.d < y.d ? -1 : 1).slice(-200); if ((p.pm || []).length) DB.pats[into].pm = (DB.pats[into].pm || []).concat(p.pm); DB.atoms.forEach(a => a.sents.forEach(s => { if (s.fp.includes(id)) s.fp = [...new Set(s.fp.map(x => x === id ? into : x))]; })); delete DB.pats[id]; save(); toast(L("Zusammengeführt", "Merged")); patDetail(into); };

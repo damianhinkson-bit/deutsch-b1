@@ -130,7 +130,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
     focus: "gram patsHub patDetail startPatPractice smHub smStartPattern smStartMix smStep patSmGo patSmStart patSmFetch",
     read: "lsHub lsRead lsQuizStart lsQ lsResult lsNew lsPastePage",
     write: "swHub swTask freeWrite pasteImport",
-    speak: "spHub startDialog dialogTurn monoTask sdHub sdStart sdStep fsHub fsAsk ppHub ppStart ppAsk prPage prWord",
+    speak: "spHub startDialog dialogTurn monoTask sdHub sdStart sdStep fsHub fsAsk ppHub ppStart ppAsk prPage prWord skHub skStart skStep skAdd",
     none: "home aktiv mehr atomsHub atomDetail weekPage vnPage planSortPage"
   };
   Object.keys(map).forEach(area => map[area].split(" ").forEach(fn => {

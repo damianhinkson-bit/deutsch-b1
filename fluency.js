@@ -447,12 +447,14 @@ function fluencyMenu() {
   return `<div class="sec-h">${L("Flüssig sprechen", "Speaking fluency")}</div><div class="menu">
     <button class="item" id="mFs"><span class="ic">⚡</span><span class="tx"><span class="tt">Sag's schnell</span><span class="ss">${L("Englisch sehen, Deutsch sagen, gegen die Uhr", "See English, say German, against the clock")}</span></span></button>
     <button class="item" id="mPp"><span class="ic">🏓</span><span class="tx"><span class="tt">Frage-Pingpong</span><span class="ss">${L(`${PINGPONG.length} Fragen · sofort antworten`, `${PINGPONG.length} questions · answer straight away`)}</span></span></button>
+    ${typeof skHub === "function" ? `<button class="item" id="mSk"><span class="ic">◎</span><span class="tx"><span class="tt">Satzkreis</span><span class="ss">${L("Ein Satz, 8 Formen: Zukunft, Vergangenheit, Konjunktiv, Passiv …", "One sentence, 8 forms: future, past, Konjunktiv, passive …")}</span></span></button>` : ""}
     <button class="item" id="mGk"><span class="ic">🧩</span><span class="tx"><span class="tt">${L("Gesprächskleber", "Conversation glue")}</span><span class="ss">${L(`${REDEMITTEL.filter(r => GLUE_CATS.includes(r.cat)).length} Wendungen zum Reagieren, Weiterreden und Umschreiben`, `${REDEMITTEL.filter(r => GLUE_CATS.includes(r.cat)).length} phrases to react, keep going and talk around words`)}</span></span></button>
   </div>`;
 }
 function bindFluencyMenu() {
   const a = $("#mFs"), b = $("#mPp"), c = $("#mGk");
   if (a) a.onclick = fsHub; if (b) b.onclick = ppHub;
+  const k = $("#mSk"); if (k) k.onclick = () => skHub({ label: L("Aktiv", "Active"), fn: () => go("aktiv") });
   if (c) c.onclick = () => {
     const ids = shuffle(REDEMITTEL.filter(r => GLUE_CATS.includes(r.cat)).map(r => r.id));
     const due = ids.filter(id => { const s = DB.dk.r[id]; return s && s.due <= today(); });
