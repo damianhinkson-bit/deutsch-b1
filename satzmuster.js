@@ -71,7 +71,8 @@ function smFit(f, de) {
   frame.forEach(w => { const i = pool.indexOf(w); if (i >= 0) { hit++; pool.splice(i, 1); } });
   return hit / frame.length >= 0.5;
 }
-function smItems(m) { return (m.items || []).filter(it => smFit(m.f, it.de)); }
+function smUse(m, it) { return !!it && !it.off && smFit(m.f, it.de); }
+function smItems(m) { return (m.items || []).filter(it => smUse(m, it)); }
 let smDropped = 0;
 
 /* ---------- reading the SATZMUSTER block ---------- */
@@ -223,13 +224,13 @@ function smFetch(ids, back) {
 let SM = null;
 function smStartPattern(aid, mid, back) {
   const x = smFind(aid, mid); if (!x) { back(); return; }
-  const steps = x.m.items.map((it, ii) => ({ aid, mid, ii })).filter(st => smFit(x.m.f, x.m.items[st.ii].de));
+  const steps = x.m.items.map((it, ii) => ({ aid, mid, ii })).filter(st => smUse(x.m, x.m.items[st.ii]));
   if (!steps.length) { toast(L("Dieses Muster hat keine passenden Sätze.", "This pattern has no matching sentences.")); back(); return; }
   SM = { steps: shuffle(steps), i: 0, res: [], back, one: { aid, mid } };
   smStep();
 }
 function smStartMix(aid, back) {
-  const all = []; smAll(aid).forEach(x => x.m.items.forEach((it, ii) => { if (smFit(x.m.f, it.de)) all.push({ aid: x.a.id, mid: x.m.id, ii }); }));
+  const all = []; smAll(aid).forEach(x => x.m.items.forEach((it, ii) => { if (smUse(x.m, it)) all.push({ aid: x.a.id, mid: x.m.id, ii }); }));
   if (!all.length) { back(); return; }
   SM = { steps: shuffle(all).slice(0, 15), i: 0, res: [], back, one: null };
   smStep();
@@ -252,9 +253,30 @@ function smStep() {
     <div id="smAns">${r ? "" : answer}</div>
     ${r ? "" : `<button class="btn ghost" id="smShow" style="margin-top:8px">${L("Lösung zeigen", "Show the answer")}</button>`}
     <div class="seg" id="smMd" style="margin-top:16px"><button data-v="say" aria-pressed="${mode === "say"}" ${SRC ? "" : "disabled"}>${L("Sprechen", "Speak")}</button><button data-v="type" aria-pressed="${mode === "type"}">${L("Tippen", "Type")}</button></div>
-    <div id="smFb"></div>`;
+    <div id="smFb"></div>
+    <button class="linkbtn" id="smDelIt" style="margin-top:22px;color:var(--muted)">${L("Diese Zeile löschen", "Delete this line")}</button>
+    <button class="linkbtn" id="smDelPm" style="color:var(--muted)">${L("Das ganze Muster löschen", "Delete the whole pattern")}</button>`;
   shell(SM.pat ? patLabel(SM.pat) : SM.one ? L("Satzmuster", "Pattern drill") : L("Satzmuster gemischt", "Mixed patterns"), body, { back: L("Zurück", "Back"), backTo: "aktiv", redraw: smStep });
   $("#back").onclick = () => { recStop(); const b = SM.back; SM = null; b(); };
+  // delete (tap twice): this line, or the whole pattern it belongs to; the drill carries on without it
+  const arm = (btn, txt, fn) => { let armed = false; btn.onclick = () => { if (!armed) { armed = true; btn.textContent = txt; btn.style.color = "var(--bad)"; return; } fn(); }; };
+  const dropSteps = keep => {
+    const cur = SM.steps.slice(0, SM.i).filter((t, k) => keep(t) || SM.res[k]);
+    const res = SM.res.slice(0, SM.i).filter((r, k) => keep(SM.steps[k]) || r);
+    SM.steps = cur.concat(SM.steps.slice(SM.i).filter(keep)); SM.res = res; SM.i = cur.length;
+    const left = smItems(x.m).length;
+    if (left === 0) x.a.pm = (x.a.pm || []).filter(m => m.id !== x.m.id);
+    save();
+    if (SM.i >= SM.steps.length) { if (SM.res.filter(Boolean).length) smDone(); else { const bk = SM.back; SM = null; bk(); } } else smStep();
+  };
+  arm($("#smDelIt"), L("Nochmal tippen: Zeile löschen", "Tap again to delete the line"), () => {
+    it.off = true; toast(L("Zeile gelöscht", "Line deleted"));
+    dropSteps(t => !(t.aid === st.aid && t.mid === st.mid && t.ii === st.ii));
+  });
+  arm($("#smDelPm"), L("Nochmal tippen: ganzes Muster löschen", "Tap again to delete the whole pattern"), () => {
+    x.m.items.forEach(z => z.off = true); toast(L("Muster gelöscht", "Pattern deleted"));
+    dropSteps(t => !(t.aid === st.aid && t.mid === st.mid));
+  });
   document.querySelectorAll("#smMd button").forEach(b => b.onclick = () => { if (b.disabled || SM.res[SM.i]) return; DB.smMode = b.dataset.v; save(); smStep(); });
   if (r) { smFeedback(it, r); return; }
   const check = (mine, shown) => {
@@ -351,7 +373,7 @@ function patSmStart(pid, back) {
   const pm = patPm(pid);
   if (!pm.length) { patSmFetch([pid], back, true); return; }
   const all = [];
-  pm.forEach(m => m.items.forEach((it, ii) => { if (smFit(m.f, it.de)) all.push({ aid: "p:" + pid, mid: m.id, ii }); }));
+  pm.forEach(m => m.items.forEach((it, ii) => { if (smUse(m, it)) all.push({ aid: "p:" + pid, mid: m.id, ii }); }));
   // every pattern of this mistake comes in, mixed, at most 12 swaps
   SM = { steps: shuffle(all).slice(0, 12), i: 0, res: [], back, one: { aid: "p:" + pid, mid: pm[0].id }, pat: pid };
   smStep();
