@@ -42,7 +42,8 @@ const SM_RULES = [
   "Nimm pro Muster einen meiner korrigierten Sätze und setz GENAU EINE Stelle in [eckige Klammern]: die Stelle, die ausgetauscht wird.",
   "Wähle Stellen, bei denen der Austausch die Grammatik ändert, am liebsten passend zu meinen Fehlermustern: Artikel und Kasus (einen/eine/ein, den/dem), Verbendung nach Person (ich/du/er/wir), Adjektivendung, Wortstellung (Zeitangabe nach vorn, weil-/dass-Satz, Modalverb, Perfekt).",
   "Danach 6–8 Austausch-Zeilen. Das Stichwort steht immer in der Grundform (Nomen mit der/die/das, Verb im Infinitiv, Pronomen im Nominativ, Adjektiv ohne Endung), damit ich die Form selbst anpassen muss. Nur die Stelle wechselt, der Rest bleibt gleich, außer was die Grammatik mitändern muss.",
-  "Einfaches, natürliches Deutsch auf A2/B1-Niveau."
+  "Einfaches, natürliches Deutsch auf A2/B1-Niveau.",
+  "Jedes Muster beginnt mit „M:“, und jede Austausch-Zeile darunter ist genau dieser Mustersatz mit dem neuen Stichwort an der markierten Stelle, nie ein anderer Satz. Das Stichwort muss zur markierten Stelle passen (wird ein Verb ausgetauscht, ist das Stichwort ein Verb)."
 ];
 const SM_FORMAT = [
   "M: (Satz mit [Stelle]) | (englische Bedeutung) | (was sich ändert, ganz kurz)",
@@ -58,6 +59,20 @@ function satzmusterPromptLines(P) {
   P.push("(2–3 Muster aus meinen korrigierten Sätzen für Austausch-Übungen. " + SM_RULES.join(" ") + ")");
   SM_FORMAT.forEach(l => P.push(l));
 }
+
+/* ---------- does a swap line belong to its pattern? ----------
+   Everything outside the [slot] should mostly still be there in the answer (order and endings may change).
+   A line for a different sentence (Claude sometimes mixes them up) fails and is left out. */
+function smToks(t) { return dNorm(String(t || "").replace(/[\[\]]/g, " ")).split(" ").filter(Boolean); }
+function smFit(f, de) {
+  const frame = smToks(String(f || "").replace(/\[[^\]]*\]/g, " ")), have = smToks(de);
+  if (frame.length < 2) return true;
+  const pool = have.slice(); let hit = 0;
+  frame.forEach(w => { const i = pool.indexOf(w); if (i >= 0) { hit++; pool.splice(i, 1); } });
+  return hit / frame.length >= 0.5;
+}
+function smItems(m) { return (m.items || []).filter(it => smFit(m.f, it.de)); }
+let smDropped = 0;
 
 /* ---------- reading the SATZMUSTER block ---------- */
 const SM_ARROW = /\s*(?:→|->|=>|⇒|–>|—>)\s*/;
@@ -76,6 +91,7 @@ function smParse(body) {
       const rest = m[1].slice(ix).replace(SM_ARROW, "").split(/\s*\|\s*/);
       const de = (rest[0] || "").replace(/^[„“"]|[“”"]$/g, "").replace(/[\[\]]/g, "").trim();
       if (!cue || !de || isPh(cue) || isPh(de)) return;
+      if (!smFit(cur.f, de)) { smDropped++; return; }
       cur.items.push({ cue, de, en: (rest[1] || "").trim() });
       return;
     }
@@ -124,7 +140,7 @@ function smHub(aid) {
   recStop(); atomsReady();
   const a0 = aid ? atomById(aid) : null; if (aid && !a0) { smHub(); return; }
   const list = smSorted(aid), without = aid ? [] : smWithout();
-  const mixN = Math.min(15, list.reduce((n, x) => n + x.m.items.length, 0));
+  const mixN = Math.min(15, list.reduce((n, x) => n + smItems(x.m).length, 0));
   const row = x => `<button class="sm-row" data-m="${x.m.id}" data-a="${x.a.id}"><div class="f">${slotHtml(x.m.f)}</div>
     <div class="sub"><span>${esc(x.m.note || x.m.en || "")}${aid ? "" : `${x.m.note || x.m.en ? " · " : ""}${esc(x.a.t)}`}</span><b>${x.m.n ? `${Math.round((x.m.last || 0) * 100)} %` : L("neu", "new")}</b></div></button>`;
   const body = `<p class="muted" style="margin-top:4px">${a0 ? L(`Nur „${esc(a0.t)}“. `, `Only “${esc(a0.t)}”. `) : ""}${L("Ein Teil des Satzes wechselt. Du siehst das Stichwort in der Grundform und sagst den ganzen Satz, mit der richtigen Form. Freies Üben: deine Boxen ändern sich nicht.", "One part of the sentence changes. You see the cue in its base form and say the whole sentence, with the right form. Free practice: your boxes don't change.")}</p>
@@ -195,10 +211,11 @@ function smFetch(ids, back) {
   const cp = () => copyText(prompt, ok => toast(ok ? L("Kopiert. Jetzt bei Claude einfügen.", "Copied. Now paste it to Claude.") : L("Kopieren ging nicht", "Couldn't copy")));
   $("#smCopy").onclick = cp;
   $("#smUse").onclick = () => {
+    smDropped = 0;
     const per = smReadReply($("#smPaste").value, atoms);
     let n = 0; per.forEach((list, a) => { const add = smStamp(list); a.pm = (a.pm || []).concat(add); n += add.length; });
     if (!n) { toast(L("Ich finde keine Muster. Bitte die ganze Antwort mit „SATZMUSTER:“ einfügen.", "I can't find any patterns. Please paste the whole reply with “SATZMUSTER:”.")); return; }
-    save(); toast(L(`${n} Muster übernommen`, `${n} patterns added`)); back();
+    save(); toast(L(`${n} Muster übernommen`, `${n} patterns added`) + (smDropped ? L(` · ${smDropped} Zeilen passten nicht zum Muster und wurden weggelassen`, ` · ${smDropped} lines didn't match their pattern and were left out`) : "")); back();
   };
 }
 
@@ -206,11 +223,13 @@ function smFetch(ids, back) {
 let SM = null;
 function smStartPattern(aid, mid, back) {
   const x = smFind(aid, mid); if (!x) { back(); return; }
-  SM = { steps: shuffle(x.m.items.map((it, ii) => ({ aid, mid, ii }))), i: 0, res: [], back, one: { aid, mid } };
+  const steps = x.m.items.map((it, ii) => ({ aid, mid, ii })).filter(st => smFit(x.m.f, x.m.items[st.ii].de));
+  if (!steps.length) { toast(L("Dieses Muster hat keine passenden Sätze.", "This pattern has no matching sentences.")); back(); return; }
+  SM = { steps: shuffle(steps), i: 0, res: [], back, one: { aid, mid } };
   smStep();
 }
 function smStartMix(aid, back) {
-  const all = []; smAll(aid).forEach(x => x.m.items.forEach((it, ii) => all.push({ aid: x.a.id, mid: x.m.id, ii })));
+  const all = []; smAll(aid).forEach(x => x.m.items.forEach((it, ii) => { if (smFit(x.m.f, it.de)) all.push({ aid: x.a.id, mid: x.m.id, ii }); }));
   if (!all.length) { back(); return; }
   SM = { steps: shuffle(all).slice(0, 15), i: 0, res: [], back, one: null };
   smStep();
@@ -319,7 +338,7 @@ function smDone() {
 /* =================================================================== SWAP DRILLS FOR MISTAKE PATTERNS
    Each mistake pattern can hold its own swap patterns (DB.pats[id].pm, same format as atom.pm).
    Claude builds them from your own sentences with that mistake, with the slot on the mistake. */
-function patPm(pid) { const p = DB.pats[pid]; return p ? (p.pm || []).filter(m => m.items && m.items.length) : []; }
+function patPm(pid) { const p = DB.pats[pid]; return p ? (p.pm || []).filter(m => m.items && smItems(m).length) : []; }
 function patSmNext(not) {
   const list = patsSorted().filter(p => p.id !== not && patPm(p.id).length);
   return list.length ? list[0].id : null;
@@ -332,7 +351,7 @@ function patSmStart(pid, back) {
   const pm = patPm(pid);
   if (!pm.length) { patSmFetch([pid], back, true); return; }
   const all = [];
-  pm.forEach(m => m.items.forEach((it, ii) => all.push({ aid: "p:" + pid, mid: m.id, ii })));
+  pm.forEach(m => m.items.forEach((it, ii) => { if (smFit(m.f, it.de)) all.push({ aid: "p:" + pid, mid: m.id, ii }); }));
   // every pattern of this mistake comes in, mixed, at most 12 swaps
   SM = { steps: shuffle(all).slice(0, 12), i: 0, res: [], back, one: { aid: "p:" + pid, mid: pm[0].id }, pat: pid };
   smStep();
@@ -377,10 +396,11 @@ function patSmFetch(pids, back, first) {
   const cp = () => copyText(prompt, ok => toast(ok ? L("Kopiert. Jetzt bei Claude einfügen.", "Copied. Now paste it to Claude.") : L("Kopieren ging nicht", "Couldn't copy")));
   $("#psCopy").onclick = cp;
   $("#psUse").onclick = () => {
+    smDropped = 0;
     const per = smReadReply($("#psPaste").value, ps);
     let n = 0; per.forEach((list, p) => { const add = smStamp(list); p.pm = (p.pm || []).concat(add); n += add.length; });
     if (!n) { toast(L("Ich finde keine Muster. Bitte die ganze Antwort mit „SATZMUSTER:“ einfügen.", "I can't find any patterns. Please paste the whole reply with “SATZMUSTER:”.")); return; }
-    save(); toast(L(`${n} Muster übernommen`, `${n} patterns added`));
+    save(); toast(L(`${n} Muster übernommen`, `${n} patterns added`) + (smDropped ? L(` · ${smDropped} Zeilen passten nicht zum Muster und wurden weggelassen`, ` · ${smDropped} lines didn't match their pattern and were left out`) : ""));
     // straight into the drill when it was for one pattern
     if (pids.length === 1 && patPm(pids[0]).length) patSmStart(pids[0], back); else back();
   };
