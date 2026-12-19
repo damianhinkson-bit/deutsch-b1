@@ -265,6 +265,7 @@ function bindAtomeHome() { const b = $("#goAtome"); if (b) b.onclick = () => { r
 function quickHome() {
   const tile = (id, ic, tt, ss) => `<button class="qk" id="${id}"><span class="qi">${ic}</span><span class="qt">${tt}</span><span class="qs">${ss}</span></button>`;
   return `<div class="qgrid">
+    ${typeof fluencyMenu === "function" ? `<button class="qk qwide" id="qFl"><span class="qi">⚡</span><span class="qt">${L("Flüssig sprechen", "Speaking fluency")}</span><span class="qs">Sag's schnell · Frage-Pingpong · Satzkreis · ${L("Gesprächskleber", "Conversation glue")}</span></button>` : ""}
     ${tile("qSp", "🎙", L("Sprechen", "Speaking"), L(`${SPRECHEN.length} Aufgaben`, `${SPRECHEN.length} tasks`))}
     ${typeof vnPage === "function" ? tile("qVn", "▶", L("Sprachnotizen", "Voice notes"), `<span id="qVnN">${L("MP3s anhören", "Listen to MP3s")}</span>`) : ""}
     ${tile("qGr", "Gr", L("Grammatik gemischt", "Grammar: mixed"), L("Alle Regeln deiner Stufe", "All rules at your level"))}
@@ -274,9 +275,15 @@ function quickHome() {
 function bindQuickHome() {
   const sub = (r, fn) => { route = r; renderTabs(); fn(); window.scrollTo(0, 0); syncGuard(); };
   const sp = $("#qSp"); if (sp) sp.onclick = () => sub("aktiv", spHub);
+  const fl = $("#qFl"); if (fl) fl.onclick = () => sub("aktiv", flPage);
   const vn = $("#qVn"); if (vn) { vn.onclick = () => vnPage(() => go("home"), L("Heute", "Today")).then(() => setTimeout(syncGuard, 0)); vnAll().then(l => { const n = $("#qVnN"); if (n && l.length) n.textContent = L(`${l.length} gespeichert`, `${l.length} saved`); }).catch(() => { }); }
   const gr = $("#qGr"); if (gr) gr.onclick = () => sub("gram", () => gram("mix"));
   const wl = $("#qWl"); if (wl) wl.onclick = () => { listTheme = "all"; go("liste"); };
+}
+/* Speaking fluency on its own page (quick tile on Today); the drills themselves still go back to Aktiv */
+function flPage() {
+  shell(L("Flüssig sprechen", "Speaking fluency"), fluencyMenu(), { back: L("Heute", "Today"), backTo: "home", redraw: flPage });
+  bindFluencyMenu();
 }
 function backToHub() { go("aktiv"); }
 

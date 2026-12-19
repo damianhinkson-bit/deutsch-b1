@@ -46,7 +46,7 @@
   .kpis b{display:block;font-size:22px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)}
   .kpis small{font-size:12.5px;font-weight:600;color:var(--muted)}
   .wk2 .ft{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px;font-weight:800;color:var(--petrol-soft)}
-  .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.qk.qwide{grid-column:1/-1;min-height:0}
   .qk{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:14px;min-height:96px}
   .qk .qi{font-size:18px;font-weight:800;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--surface-2);color:var(--petrol-soft)}
   .qk .qt{font-weight:800;font-size:15px;margin-top:8px;line-height:1.2;color:var(--ink)}

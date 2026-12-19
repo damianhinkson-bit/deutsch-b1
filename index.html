@@ -161,6 +161,7 @@ body.gram-on .app{max-width:none;padding-bottom:0;min-height:0}
 .li{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
 .li:last-child{border-bottom:none}
 .li .pic.th{flex:none;width:48px;height:34px;max-width:48px;margin:0;display:flex;align-items:center;justify-content:center}.li .pic.th svg{max-height:34px}.li .pic.th svg.iks{transform:scale(1.7)}.li .pic.th img{width:48px;height:34px;object-fit:cover;border-radius:6px}.li .pic.th.none{border:1.5px dashed var(--line);border-radius:6px}
+.pv-row .kb{flex:0 0 auto;width:46px;display:grid;place-items:center;color:var(--petrol-soft)}.pv-row .kb svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.pv-row .kb.has{color:var(--amber)}.pv-row .kb.arm{color:var(--bad);font-size:12px;font-weight:800;width:62px}.pv-act{display:flex;gap:8px;padding:0 14px 10px;border-bottom:1px solid var(--line)}.pv-act .btn{margin-top:0;padding:10px;font-size:14px}.pv-row.open{border-bottom:none}
 .li .tx{flex:1;min-width:0} .li .d{font-weight:700;display:block;overflow-wrap:anywhere} .li .e{color:var(--muted);font-size:13.5px;display:block}
 .lv{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:99px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
 .lv.l4,.lv.l5{background:var(--good-tint);color:var(--good)} .lv.l1,.lv.l2,.lv.l3{background:var(--amber-tint);color:var(--ink)}
@@ -597,6 +598,7 @@ function meterRow(t,p){const ms=p.n?100*p.m/p.n:0, ss=p.n?100*(p.s-p.m)/p.n:0;
 function startNew(){
   const S=DB.set;
   if(!S){ chooseList(); return; }
+  if(S.phase==="study"&&!S.pv){ setPhotos(); return; }
   if(S.phase==="study"){ session={kind:"set",i:Math.min(S.i||0,S.ids.length-1)}; studyCard(); return; }
   setHub();
 }
@@ -629,16 +631,61 @@ function setHub(){
   const open=setOpen();
   const body=`<div class="result" style="padding-top:6px"><div class="pct">${S.done.length}/${S.ids.length}</div><div class="lbl">${L("gelernt","learned")} · ${esc(srcShort(S.src))}</div></div>
    <button class="btn primary" id="learn" ${open.length?"":"disabled"}>${L(`Lernen (${open.length} offen)`,`Learn (${open.length} to go)`)}</button>
-   <div class="list">${S.ids.map(id=>{ const w=BY[id], dn=S.done.includes(id); return `<div class="li-row ${dn?"known":""}"><button class="li" data-w="${id}"><span class="tx"><span class="d">${head(w)}</span><span class="e">${esc(w.en)}</span></span>${dots(id)}</button></div>`; }).join("")}</div>
+   <div class="list">${S.ids.map(id=>{ const w=BY[id], dn=S.done.includes(id); return `<div class="li-row ${dn?"known":""}"><button class="li" data-w="${id}">${thumb(id)}<span class="tx"><span class="d">${head(w)}</span><span class="e">${esc(w.en)}</span></span>${dots(id)}</button></div>`; }).join("")}</div>
    <p class="muted small" style="margin:8px 2px">${L(`Jeder Punkt ist eine richtige Antwort hintereinander. Ein Fehler setzt das Wort auf 0 zurück. Bei ${SET_STREAK} Punkten ist es gelernt und kommt in Box 1.`,`Each dot is a right answer in a row. A mistake puts the word back to 0. At ${SET_STREAK} dots it's learned and goes into box 1.`)}</p>
    <div class="row2"><button class="btn petrol" id="look">${L("Karten nochmal ansehen","Look at the cards again")}</button><button class="btn ghost" id="pairs">${L("Paare","Pairs")}</button></div>
+   <button class="btn ghost" id="phs">${CAM} ${L("Fotos hinzufügen","Add photos")}</button>
    <button class="btn ghost" id="chg">${L("Andere Liste wählen","Choose a different list")}</button>`;
   shell(L("Deine 10 Wörter","Your 10 words"),body,{back:L("Heute","Today"),backTo:"home",noLevel:true,redraw:setHub});
+  listPhotos(); $("#phs").onclick=()=>setPhotos(setHub);
   $("#learn").onclick=()=>learnDrill();
   $("#look").onclick=()=>{ session={kind:"set",i:0,review:true}; studyCard(); };
   $("#pairs").onclick=()=>startPairs(S.ids.slice(),{title:L("Deine 10 Wörter","Your 10 words"),backLabel:L("Set","Set"),backTo:"home",next:()=>setHub(),nextLabel:L("Zurück zum Set","Back to the set")});
   document.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ session={kind:"set",i:S.ids.indexOf(+b.dataset.w),review:true}; studyCard(); });
   let armed=false; $("#chg").onclick=e=>{ if(!armed){ armed=true; e.target.textContent=L("Sicher? Nochmal tippen. Gelernte Wörter bleiben.","Sure? Tap again. Learned words stay learned."); return; } dropSet(); chooseList(); };
+}
+/* preview of the 10 words before the set starts (and later from the set): add your own photo, swap words you know */
+const CAM='<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;vertical-align:-3px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M5 7h1a2 2 0 0 0 2-2 1 1 0 0 1 1-1h6a1 1 0 0 1 1 1 2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2"/><circle cx="12" cy="13" r="3"/></svg>';
+const SWAPI='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l4 4-4 4"/><path d="M10 7h10"/><path d="M8 13l-4 4 4 4"/><path d="M4 17h10"/></svg>';
+function thumb(id){ const b=bildSvg(id); return `<span class="pic th${b?"":" none"}" data-th="${id}">${b}</span>`; }
+let pvOpen=null;
+function setPhotos(back){
+  const S=DB.set; if(!S){ home(); return; }
+  const mid=!!back, redo=()=>setPhotos(back);
+  const rows=S.ids.map(id=>{ const w=BY[id], dn=S.done.includes(id);
+    return `<div class="li-row pv-row ${pvOpen===id?"open":""}" id="r${id}"><button class="li" data-w="${id}">${thumb(id)}<span class="tx"><span class="d">${head(w)}</span><span class="e">${esc(w.en)}</span></span></button>
+     <button class="kb" data-ph="${id}" aria-label="${L("Foto","Photo")}">${CAM.replace(/ style="[^"]*"/,"")}</button>
+     ${dn?`<span class="kb"></span>`:`<button class="kb" data-sw="${id}" aria-label="${L("Kenne ich schon – tauschen","I know this already – swap it")}">${SWAPI}</button>`}</div>
+     ${pvOpen===id?`<div class="pv-act"><button class="btn ghost" id="pvChg">${L("Foto ändern","Change photo")}</button><button class="btn ghost" id="pvDel">${L("Foto entfernen","Remove photo")}</button></div>`:""}`; }).join("");
+  const body=`<p class="muted" style="margin:4px 2px 10px">${L("Deine nächsten Wörter. Tippe "+CAM+" für ein eigenes Foto (Kamera oder Galerie). Es ersetzt das Bild überall, wo das Wort vorkommt. Kennst du ein Wort schon, tippe ⇄ zweimal, dann kommt ein neues.","Your next words. Tap "+CAM+" to add your own photo (camera or gallery). It replaces the picture everywhere the word appears. Already know a word? Tap ⇄ twice and a new one takes its place.")}</p>
+   <input type="file" accept="image/*" id="pvIn" hidden>
+   <div class="list">${rows}</div>
+   <button class="btn primary" id="pvGo">${mid?L("Weiter lernen","Back to learning"):L("Los geht's","Start")}</button>`;
+  shell(mid?L("Fotos","Photos"):L("Deine 10 Wörter","Your 10 words"),body,{back:mid?L("Zurück","Back"):L("Heute","Today"),backTo:"home",noLevel:true,redraw:redo});
+  if(mid) $("#back").onclick=()=>{ pvOpen=null; back(); };
+  $("#pvGo").onclick=()=>{ pvOpen=null; if(mid){ back(); return; } S.pv=1; save(); startNew(); };
+  document.querySelectorAll(".pv-row [data-w]").forEach(b=>b.onclick=()=>detail(+b.dataset.w));
+  // which words already have your photo: thumbnail + amber camera
+  fotoKeys().then(keys=>{ keys.forEach(k=>{ const b=document.querySelector(`[data-ph="${k}"]`); if(b) b.classList.add("has"); }); }).catch(()=>{});
+  listPhotos();
+  const inp=$("#pvIn"); let target=null;
+  const pick=id=>{ target=id; inp.click(); };
+  inp.onchange=()=>{ const f=inp.files&&inp.files[0]; inp.value=""; if(!f||target==null) return; const id=target;
+    toast(L("Foto wird verkleinert …","Shrinking photo …"));
+    shrinkPhoto(f).then(b=>fotoPut(id,b).then(()=>{ try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
+      toast(L(`Foto gespeichert (${kb(b.size)})`,`Photo saved (${kb(b.size)})`)); pvOpen=null; redo(); }))
+    .catch(()=>toast(L("Dieses Foto ließ sich nicht öffnen. Versuch ein anderes.","Couldn't open this photo. Try another one.")));
+  };
+  document.querySelectorAll("[data-ph]").forEach(b=>b.onclick=()=>{ const id=+b.dataset.ph;
+    if(!b.classList.contains("has")){ pick(id); return; }
+    pvOpen=pvOpen===id?null:id; redo(); });
+  const chg=$("#pvChg"); if(chg) chg.onclick=()=>pick(pvOpen);
+  const del=$("#pvDel"); if(del) del.onclick=()=>{ const id=pvOpen; fotoDel(id).then(()=>{ toast(bildSvg(id)?L("Foto entfernt. Die Zeichnung ist wieder da.","Photo removed. The drawing is back."):L("Foto entfernt","Photo removed")); pvOpen=null; redo(); }).catch(()=>toast(L("Konnte das Foto nicht löschen","Couldn't remove the photo"))); };
+  document.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>{ const id=+b.dataset.sw;
+    if(!b.classList.contains("arm")){ document.querySelectorAll("[data-sw].arm").forEach(x=>{ x.classList.remove("arm"); x.innerHTML=SWAPI; }); b.classList.add("arm"); b.textContent=L("Sicher?","Sure?"); return; }
+    if(pvOpen===id) pvOpen=null;
+    setKnown(id,true); toast(L("Als bekannt markiert, neues Wort dafür","Marked as known, swapped for a new word"));
+    if(!DB.set){ toast(L("Keine Wörter mehr in dieser Liste","No more words in this list")); home(); return; } redo(); });
 }
 function learnDrill(){ const open=setOpen(); if(!open.length){ setHub(); return; } startQuiz(open,"learn"); }
 /* My list: paste words or add them from a word's page */
@@ -683,12 +730,14 @@ function studyCard(){
     ${exBlock(w)}
    </div>
    <div class="row2">${s.i>0?`<button class="btn ghost" id="pv">‹ ${L("Zurück","Back")}</button>`:""}<button class="btn primary" id="nx">${!last?L("Weiter","Next"):s.review?L("Zum Set","To the set"):L("Jetzt zuordnen","Now match them")}</button></div>
-   ${S.done.includes(w.id)?"":`<button class="btn ghost" id="knowIt">${L("Kenne ich schon – tauschen","I know this already – swap it")}</button>`}`;
+   ${S.done.includes(w.id)?"":`<button class="btn ghost" id="knowIt">${L("Kenne ich schon – tauschen","I know this already – swap it")}</button>`}
+   <button class="btn ghost" id="phs">${CAM} ${L("Fotos für die 10 Wörter","Photos for the 10 words")}</button>`;
   shell(L("Neue Wörter","New words"),body,{back:L("Heute","Today"),backTo:"home",right:`${s.i+1}/${S.ids.length}`,redraw:studyCard});
   if(TTS) autoSay(full(w));
   showPhoto(w.id);
   if(!s.review){ S.i=s.i; save(); }
   const pv=$("#pv"); if(pv) pv.onclick=()=>{ s.i--; studyCard(); };
+  $("#phs").onclick=()=>{ const keep=session; setPhotos(()=>{ session=keep; if(!DB.set){ home(); return; } studyCard(); }); };
   const kn=$("#knowIt"); if(kn) kn.onclick=()=>{ setKnown(w.id,true); toast(L("Als bekannt markiert, neues Wort dafür","Marked as known, swapped for a new word")); if(!DB.set){ home(); return; } studyCard(); };
   $("#nx").onclick=()=>{
     if(!last){ s.i++; studyCard(); return; }
