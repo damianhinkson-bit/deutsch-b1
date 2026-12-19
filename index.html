@@ -571,22 +571,28 @@ function home(){
    ${atomeHome()}
    ${typeof lesenHome==="function"?lesenHome():""}
    ${quickHome()}
-   <div class="strip"><div><b>${started}</b><span>${L("von","of")} ${LW().length} ${L("begonnen","started")}</span></div><div><b>${mastered}</b><span>${L("sicher (Box 4–5)","secure (box 4–5)")}</span></div><div><b>${DB.streak.last===today()||DB.streak.last===addDays(today(),-1)?DB.streak.n:0}</b><span>${L("Tage am Stück","days in a row")}</span></div></div>
-   <div class="h2">${L("Themen","Themes")}${DB.setsDone?` · ${DB.setsDone} ${L(DB.setsDone===1?"Set fertig":"Sets fertig",DB.setsDone===1?"set done":"sets done")}`:""}</div>
-   <div>${themeOrder(DB.level).concat(["klein"]).map(t=>{const p=themeProgress(t);return p.n?meterRow(t,p):"";}).join("")}</div>
-   <p class="muted small">${editOrder?L("Mit den Pfeilen verschiebst du ein Thema. Automatisch lernst du die Themen von oben nach unten. Kleine Wörter sind eine eigene Liste.","Use the arrows to move a theme. On Automatic you learn the themes from top to bottom. Small words are their own list."):L("Grün = sicher, Petrol = begonnen. Automatisch geht es von oben nach unten. Kleine Wörter sind eine eigene Liste.","Green = secure, teal = started. Automatic goes from top to bottom. Small words are their own list.")}</p>
-   <div class="row2"><button class="btn ${editOrder?"primary":"ghost"}" id="ordBtn">${editOrder?L("Fertig","Done"):L("Reihenfolge ändern","Change order")}</button>${editOrder&&DB.order[DB.level]?`<button class="btn ghost" id="ordReset">${L("Zurücksetzen","Reset")}</button>`:""}</div>`;
+   <div class="strip"><div><b>${started}</b><span>${L("von","of")} ${LW().length} ${L("begonnen","started")}</span></div><div><b>${mastered}</b><span>${L("sicher (Box 4–5)","secure (box 4–5)")}</span></div><div><b>${DB.streak.last===today()||DB.streak.last===addDays(today(),-1)?DB.streak.n:0}</b><span>${L("Tage am Stück","days in a row")}</span></div></div>`;
+
   shell(`${LV()}-Wortschatz`,body,{redraw:home});
   $("#goNew").onclick=()=>startNew();
   const dt=$("#drillT"); if(dt) dt.onclick=drillToday;
   bindAtomeHome(); bindQuickHome(); if(typeof bindLesenHome==="function") bindLesenHome(); if(typeof bindPlanCard==="function") bindPlanCard();
   if(typeof bindWeekCard==="function") bindWeekCard();
   document.querySelectorAll("[data-theme-open]").forEach(b=>b.onclick=()=>{listTheme=b.dataset.themeOpen;go("liste");});
-  document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{ const sc=$("#app").scrollTop, wy=window.scrollY; moveTheme(b.dataset.t,+b.dataset.mv); home(); $("#app").scrollTop=sc; window.scrollTo(0,wy); });
-  $("#ordBtn").onclick=()=>{ editOrder=!editOrder; home(); };
-  const orr=$("#ordReset"); if(orr) orr.onclick=()=>{ resetOrder(); home(); };
 }
 let editOrder=false;
+/* Themes: progress per theme and the order Automatic follows (moved off Today into More) */
+function themesPage(){
+  const body=`   <div class="h2" style="margin-top:4px">${L("Themen","Themes")}${DB.setsDone?` · ${DB.setsDone} ${L(DB.setsDone===1?"Set fertig":"Sets fertig",DB.setsDone===1?"set done":"sets done")}`:""}</div>
+   <div>${themeOrder(DB.level).concat(["klein"]).map(t=>{const p=themeProgress(t);return p.n?meterRow(t,p):"";}).join("")}</div>
+   <p class="muted small">${editOrder?L("Mit den Pfeilen verschiebst du ein Thema. Automatisch lernst du die Themen von oben nach unten. Kleine Wörter sind eine eigene Liste.","Use the arrows to move a theme. On Automatic you learn the themes from top to bottom. Small words are their own list."):L("Grün = sicher, Petrol = begonnen. Automatisch geht es von oben nach unten. Kleine Wörter sind eine eigene Liste.","Green = secure, teal = started. Automatic goes from top to bottom. Small words are their own list.")}</p>
+   <div class="row2"><button class="btn ${editOrder?"primary":"ghost"}" id="ordBtn">${editOrder?L("Fertig","Done"):L("Reihenfolge ändern","Change order")}</button>${editOrder&&DB.order[DB.level]?`<button class="btn ghost" id="ordReset">${L("Zurücksetzen","Reset")}</button>`:""}</div>`;
+  shell(L("Themen & Reihenfolge","Themes & order"),body,{back:L("Mehr","More"),backTo:"mehr",noLevel:false,redraw:themesPage});
+  document.querySelectorAll("[data-theme-open]").forEach(b=>b.onclick=()=>{listTheme=b.dataset.themeOpen;go("liste");});
+  document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{ const wy=window.scrollY; moveTheme(b.dataset.t,+b.dataset.mv); themesPage(); window.scrollTo(0,wy); });
+  $("#ordBtn").onclick=()=>{ editOrder=!editOrder; themesPage(); };
+  const orr=$("#ordReset"); if(orr) orr.onclick=()=>{ resetOrder(); themesPage(); };
+}
 function meterRow(t,p){const ms=p.n?100*p.m/p.n:0, ss=p.n?100*(p.s-p.m)/p.n:0;
   const bar=`<div class="top">${esc(THEME(t))}${DB.set&&DB.set.src==="t:"+t?`<em class="today-tag">${L("Set","set")}</em>`:""}<span>${p.s}/${p.n}</span></div><div class="bar"><i class="m" style="width:${ms}%"></i><i class="s" style="width:${ss}%"></i></div>`;
   if(!editOrder) return `<button class="meter" data-theme-open="${t}">${bar}</button>`;
@@ -1057,6 +1063,7 @@ function mehr(){
    <button class="row-sw" id="shkSw" aria-pressed="${shkOn()}"><span class="tx"><b>${L("Handwerker-Modus (SHK)","Handyman mode (SHK)")}</b><span class="muted small">${shkOn()?L("An: Wärmepumpe, Heizung, Klima, Wasser. Jedes 3. neue Wort, Sprechen und Claude aus deinem Beruf.","On: heat pumps, heating, AC, water. Every 3rd new word, speaking and Claude from your trade."):L("Wärmepumpe, Heizung, Klima, Wasser: Wörter, Sprechen und Grammatik aus deinem Beruf.","Heat pumps, heating, AC, water: words, speaking and grammar from your trade.")}</span></span><span class="sw ${shkOn()?"on":""}"><i></i></span></button>
    <div class="h2">${L("Neue Wörter","New words")} (${LV()})</div>
    <button class="row-sw" id="setGo"><span class="tx"><b>${DB.set?L("Aktuelles Set: ","Current set: ")+esc(srcShort(DB.set.src))+` (${DB.set.done.length}/${DB.set.ids.length})`:L("Nächste 10 Wörter wählen","Pick your next 10 words")}</b><span class="muted small">${L(`Neue Wörter kommen in Sets zu ${SET_N}. Du wählst die Liste, wenn ein Set fertig ist.`,`New words come in sets of ${SET_N}. You choose the list when a set is finished.`)}</span></span><span class="spk">›</span></button>
+   <button class="row-sw" id="thGo"><span class="tx"><b>${L("Themen & Reihenfolge","Themes & order")}</b><span class="muted small">${L("Fortschritt je Thema und die Reihenfolge für Automatisch.","Progress per theme and the order Automatic follows.")}</span></span><span class="spk">›</span></button>
    <button class="row-sw" id="myGo"><span class="tx"><b>${L("Meine Liste","My list")} (${(DB.myList||[]).length})</b><span class="muted small">${L("Eigene Wörter einfügen oder entfernen.","Paste or remove your own words.")}</span></span><span class="spk">›</span></button>
    <div class="h2">${L("Erinnerung","Reminder")}</div>${typeof remindCtl==="function"?remindCtl():""}
    <div class="h2">${L("Fehler","Mistakes")}</div>${missLevelCtl()}
@@ -1085,6 +1092,7 @@ function mehr(){
   if(typeof bindRemind==="function") bindRemind(mehr); if(typeof bindVoiceCtl==="function") bindVoiceCtl(); if(typeof bindVnMehr==="function") bindVnMehr();
   $("#setGo").onclick=()=>startNew();
   $("#myGo").onclick=()=>myListPage(mehr);
+  $("#thGo").onclick=()=>{ route="mehr"; themesPage(); window.scrollTo(0,0); };
   $("#shkSw").onclick=()=>{DB.shk=!DB.shk;save();toast(DB.shk?L("Handwerker-Modus an","Handyman mode on"):L("Handwerker-Modus aus","Handyman mode off"));const sy=window.scrollY;mehr();window.scrollTo(0,sy);};
   if(typeof bindAvRow==="function") bindAvRow(mehr);
   const st=$("#sndTest"); if(st) st.onclick=()=>{ if(!say("Guten Morgen")) toast(NO_SOUND()); };
