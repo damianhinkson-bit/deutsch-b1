@@ -265,7 +265,7 @@ function bindAtomeHome() { const b = $("#goAtome"); if (b) b.onclick = () => { r
 function quickHome() {
   const tile = (id, ic, tt, ss) => `<button class="qk" id="${id}"><span class="qi">${ic}</span><span class="qt">${tt}</span><span class="qs">${ss}</span></button>`;
   return `<div class="qgrid">
-    ${typeof fluencyMenu === "function" ? `<button class="qk qwide" id="qFl"><span class="qi">⚡</span><span class="qt">${L("Flüssig sprechen", "Speaking fluency")}</span><span class="qs">Sag's schnell · Frage-Pingpong · Satzkreis · ${L("Gesprächskleber", "Conversation glue")}</span></button>` : ""}
+    ${typeof fluencyMenu === "function" ? `<button class="qk qwide" id="qFl"><span class="qi">⚡</span><span class="qt">${L("Flüssig sprechen", "Speaking fluency")}</span><span class="qs">${(() => { const x = typeof planExtra === "function" ? planExtra() : null; return x && x.goal ? `Extra: ${x.have} / ${x.goal} Min. · ` : ""; })()}Sag's schnell · Frage-Pingpong · Satzkreis · ${L("Gesprächskleber", "Conversation glue")}</span></button>` : ""}
     ${tile("qSp", "🎙", L("Sprechen", "Speaking"), L(`${SPRECHEN.length} Aufgaben`, `${SPRECHEN.length} tasks`))}
     ${typeof vnPage === "function" ? tile("qVn", "▶", L("Sprachnotizen", "Voice notes"), `<span id="qVnN">${L("MP3s anhören", "Listen to MP3s")}</span>`) : ""}
     ${tile("qGr", "Gr", L("Grammatik gemischt", "Grammar: mixed"), L("Alle Regeln deiner Stufe", "All rules at your level"))}

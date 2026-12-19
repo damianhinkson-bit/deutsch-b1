@@ -110,6 +110,10 @@ const AREA_TXT = {
   review: ["Wiederholen", "Reviews", "↻"], speak: ["Sprechen", "Speaking", "🎙"]
 };
 let AREA = null, lastAct = Date.now(), tmDirty = 0;
+/* Extra: its own clock for speaking-fluency drills and grammar. The plan itself is unchanged (that time still counts for its slices too).
+   The Extra target = the plan minutes you actually did today. */
+let XA = false;
+const XSET = new Set("flPage fsHub fsAsk ppHub ppStart ppAsk skHub skStart skStep skAdd gram patsHub patDetail startPatPractice smHub smStartPattern smStartMix smStep patSmGo patSmStart patSmFetch".split(" "));
 const IDLE_MS = 3 * 60 * 1000;
 const touch = () => { lastAct = Date.now(); };
 ["pointerdown", "keydown", "touchstart", "scroll", "input"].forEach(ev => document.addEventListener(ev, touch, { capture: true, passive: true }));
@@ -119,8 +123,9 @@ setInterval(() => {
   const speaking = typeof REC !== "undefined" && REC.on;
   if (!speaking && Date.now() - lastAct > IDLE_MS) return;
   const tm = tmToday(); tm[AREA] = (tm[AREA] || 0) + 1;
+  if (XA) tm.x = (tm.x || 0) + 1;
   if (++tmDirty >= 15) { tmDirty = 0; save(); }
-  const el = document.querySelector(`[data-pltm="${AREA}"]`); if (el && route === "home") planLive();
+  const el = document.querySelector(`[data-pltm="${AREA}"]`) || document.querySelector("[data-plx]"); if (el && route === "home") planLive();
 }, 1000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && tmDirty) { tmDirty = 0; save(); } });
 // which page belongs to which area: wrap the page functions (all global function declarations)
@@ -130,18 +135,33 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
     focus: "gram patsHub patDetail startPatPractice smHub smStartPattern smStartMix smStep patSmGo patSmStart patSmFetch",
     read: "lsHub lsRead lsQuizStart lsQ lsResult lsNew lsPastePage",
     write: "swHub swTask freeWrite pasteImport",
-    speak: "spHub startDialog dialogTurn monoTask sdHub sdStart sdStep fsHub fsAsk ppHub ppStart ppAsk prPage prWord skHub skStart skStep skAdd",
+    speak: "flPage spHub startDialog dialogTurn monoTask sdHub sdStart sdStep fsHub fsAsk ppHub ppStart ppAsk prPage prWord skHub skStart skStep skAdd",
     none: "home aktiv mehr atomsHub atomDetail weekPage vnPage planSortPage"
   };
   Object.keys(map).forEach(area => map[area].split(" ").forEach(fn => {
     const orig = window[fn]; if (typeof orig !== "function") return;
-    window[fn] = function () { AREA = area === "none" ? null : area; touch(); return orig.apply(this, arguments); };
+    window[fn] = function () { AREA = area === "none" ? null : area; XA = XSET.has(fn); touch(); return orig.apply(this, arguments); };
   }));
   // the grammar trainer runs in a frame: count taps inside it too
   const g = window.gram;
   window.gram = function () { const r = g.apply(this, arguments); const f = document.querySelector(".gframe"); if (f) f.addEventListener("load", () => { try { ["pointerdown", "keydown", "input"].forEach(ev => f.contentDocument.addEventListener(ev, touch, { capture: true, passive: true })); } catch (e) { } }); return r; };
 })();
 
+/* the Extra (fluency + grammar): goal = plan minutes done today, have = Extra minutes */
+function planExtra() {
+  const P = DB.plan; if (!P || P.day !== today() || !(P.mins > 0)) return null;
+  const tm = tmToday(), sp = planSplit(P.mins);
+  const goal = Math.floor(sp.keep.reduce((k, a) => k + (tm[a] || 0), 0) / 60), have = Math.floor((tm.x || 0) / 60);
+  return { goal, have };
+}
+function extraRow() {
+  const x = planExtra(); if (!x) return "";
+  const ok = x.goal > 0 && x.have >= x.goal;
+  return `<button class="psl ${ok ? "done" : ""}" id="plX"><span class="ic">${ok ? "✓" : "⚡"}</span><span class="tx">
+    <span class="l1">Extra · ${L("Flüssig sprechen & Grammatik", "Fluency & grammar")}<span data-plx>${x.have} / ${x.goal} Min.</span></span>
+    <span class="l2">${x.goal ? L("So viel wie du heute vom Plan geschafft hast", "As much as you did of today's plan") : L("Mach erst etwas vom Plan, das Extra zieht dann gleich", "Do some of your plan first, the Extra then matches it")}</span>
+    <span class="bar"><i style="width:${x.goal ? Math.min(100, x.have / x.goal * 100) : 0}%"></i></span></span><span class="go">›</span></button>`;
+}
 /* ---------- the split ---------- */
 const BASE_SPLIT = { focus: 30, read: 25, write: 20, review: 15, speak: 10 };
 function planSplit(mins) {
@@ -223,7 +243,7 @@ function planCard() {
     return `<div class="pl" id="plCard"><div class="top"><span class="tt">${L("Dein Plan heute", "Your plan today")}</span><span class="sub">${sp.cur >= 1 && sp.cur <= 5 ? L(`Stufe ${sp.cur} von 5`, `Step ${sp.cur} of 5`) : sp.cur === 6 ? L("Alle Stufen ✓", "All steps ✓") : ""}</span></div>
       ${lad}
       <div class="tot"><div class="tl">${L(`${Math.round(all)} von ${P.mins} Min.`, `${Math.round(all)} of ${P.mins} min`)}<span id="plPct">${pctDone} %</span></div><div class="bar"><i class="m" style="width:${pctDone}%"></i></div></div>
-      <div style="margin-top:6px">${rows}</div>
+      <div style="margin-top:6px">${rows}${extraRow()}</div>
       <div class="imp">${planImprove(sp)}</div>
       ${sp.why.length ? `<div class="muted small" style="margin-top:8px">${L("Angepasst", "Adjusted")}: ${esc(sp.why.join(" · "))}</div>` : ""}
       ${uns ? `<div class="muted small" style="margin-top:8px">${L(`${uns} Fehlermuster haben noch keine Stufe.`, `${uns} mistake patterns have no step yet.`)} <button class="lnk" id="plSort">${L("Von Claude sortieren lassen ›", "Have Claude sort them ›")}</button></div>` : ""}
@@ -234,6 +254,7 @@ function planCard() {
 function planLive() {
   const P = DB.plan; if (!P || P.day !== today() || !document.getElementById("plCard")) return;
   const tm = tmToday();
+  const x = planExtra(), xe = document.querySelector("[data-plx]"); if (x && xe) xe.textContent = `${x.have} / ${x.goal} Min.`;
   document.querySelectorAll("[data-pltm]").forEach(el => { const a = el.dataset.pltm, goal = +(el.textContent.split("/")[1] || "0").replace(/\D/g, ""); el.textContent = `${Math.floor((tm[a] || 0) / 60)} / ${goal} Min.`; });
 }
 function bindPlanCard() {
@@ -241,6 +262,7 @@ function bindPlanCard() {
   const pick = m => { if (!(m >= 5)) return; P.day = today(); P.mins = Math.min(600, Math.round(m)); save(); home(); };
   document.querySelectorAll("[data-plm]").forEach(b => b.onclick = () => pick(+b.dataset.plm));
   const og = $("#plOwnGo"); if (og) og.onclick = () => pick(+$("#plOwn").value);
+  const px = $("#plX"); if (px) px.onclick = () => sub("aktiv", flPage);
   const tb = $("#plTime"); if (tb) tb.onclick = () => { P.day = ""; save(); home(); };
   const so = $("#plSort"); if (so) so.onclick = () => sub("aktiv", planSortPage);
   const hw = $("#plHow"); if (hw) hw.onclick = () => sub("home", planHow);
