@@ -570,8 +570,7 @@ function home(){
    ${introducedSince(today()).length?`<button class="hero ghosty" id="drillT"><span class="ic">${introducedSince(today()).length}</span><span><span class="tt">${L("Heutige neue Wörter üben","Drill today's new words")}</span><span class="ss">${L("In jeder Art: Paare, Hören, Artikel, Schreiben, Verstehen.","Every way: pairs, listening, articles, writing, meaning.")}</span></span></button>`:""}
    ${atomeHome()}
    ${typeof lesenHome==="function"?lesenHome():""}
-   ${quickHome()}
-   <div class="strip"><div><b>${started}</b><span>${L("von","of")} ${LW().length} ${L("begonnen","started")}</span></div><div><b>${mastered}</b><span>${L("sicher (Box 4–5)","secure (box 4–5)")}</span></div><div><b>${DB.streak.last===today()||DB.streak.last===addDays(today(),-1)?DB.streak.n:0}</b><span>${L("Tage am Stück","days in a row")}</span></div></div>`;
+   ${quickHome()}`;
 
   shell(`${LV()}-Wortschatz`,body,{redraw:home});
   $("#goNew").onclick=()=>startNew();
