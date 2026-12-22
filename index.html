@@ -14,6 +14,7 @@
   --bg:#eef4f2; --surface:#ffffff; --surface-2:#e3ecea; --ink:#10292b; --muted:#56706f; --line:#cfdcd9;
   --petrol:#125a5f; --petrol-soft:#1f7a80; --on-petrol:#ffffff;
   --amber:#f2a33a; --amber-ink:#3b2503; --amber-tint:#fcebcf;
+  --violet:#7a55c7; --violet-soft:#6a45b8; --violet-tint:#ece5fa;
   --good:#1f8a5e; --good-tint:#dcf1e6; --bad:#c9463a; --bad-tint:#f8e0dc;
   --der:#2a6fb0; --die:#c2475a; --das:#2e8b57;
   --shadow:0 1px 0 rgba(12,52,56,.06),0 8px 24px rgba(12,52,56,.07);
@@ -24,6 +25,7 @@
   --bg:#0a2124; --surface:#0f2e33; --surface-2:#153a40; --ink:#e4efed; --muted:#93b0ad; --line:#21464c;
   --petrol:#2a8a90; --petrol-soft:#56b3b8; --on-petrol:#ffffff;
   --amber:#f2a33a; --amber-ink:#2b1a02; --amber-tint:#3a2c12;
+  --violet:#a487ea; --violet-soft:#bda6f3; --violet-tint:#2b2650;
   --good:#4cc08c; --good-tint:#133a2a; --bad:#ef7a6c; --bad-tint:#43201c;
   --der:#6aa8e6; --die:#ec7f90; --das:#62c48d;
   --shadow:0 1px 0 rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}}
@@ -31,6 +33,7 @@
   --bg:#0a2124; --surface:#0f2e33; --surface-2:#153a40; --ink:#e4efed; --muted:#93b0ad; --line:#21464c;
   --petrol:#2a8a90; --petrol-soft:#56b3b8; --on-petrol:#ffffff;
   --amber:#f2a33a; --amber-ink:#2b1a02; --amber-tint:#3a2c12;
+  --violet:#a487ea; --violet-soft:#bda6f3; --violet-tint:#2b2650;
   --good:#4cc08c; --good-tint:#133a2a; --bad:#ef7a6c; --bad-tint:#43201c;
   --der:#6aa8e6; --die:#ec7f90; --das:#62c48d;
   --shadow:0 1px 0 rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.25); color-scheme:dark}
@@ -544,11 +547,9 @@ function gram(start){
 window.addEventListener("message",e=>{ if(e.origin!==location.origin||!e.data||!e.data.deutschLang) return; const l=e.data.deutschLang==="en"?"en":"de"; if(DB.lang!==l){ DB.lang=l; save(); renderTabs(); } });
 
 /* ---------- HOME ---------- */
-function drillToday(){ pr.src="today"; pr.theme="all"; go("ueben"); }
 function themeProgress(t){const ids=LW().filter(w=>w.t===t).map(w=>w.id);let s=0,m=0;ids.forEach(id=>{const c=DB.cards[id];if(c){s++;if(c.lv>=4)m++;}});return {n:ids.length,s,m};}
-function home(){
-  const {started,mastered}=counts();
-  const d=new Date(); const dateTxt=d.toLocaleDateString(EN()?"en-GB":"de-DE",{weekday:"long",day:"numeric",month:"long"});
+/* the current set of 10 words: big button at the top of Practice */
+function setTile(){
   const S=DB.set;
   let heroIc, heroT, heroS;
   if(S){
@@ -562,22 +563,19 @@ function home(){
     heroT=L("Nächste 10 Wörter wählen","Pick your next 10 words");
     heroS=n?L("Zuletzt: ","Last list: ")+esc(srcShort(src))+` · ${n} ${L("übrig","left")}`:L("Wähle eine Liste: Thema, SHK, Fehlerwörter oder deine eigene.","Choose a list: a theme, SHK, missed words or your own.");
   }
+  return `<button class="hero alt" id="goNew"><span class="ic" ${S?'style="font-size:17px;letter-spacing:-.5px"':""}>${heroIc}</span><span><span class="tt">${heroT}</span><span class="ss">${heroS}</span></span></button>`;
+}
+/* Today: your plan (amber), the Extra (violet), your week (petrol). Everything else lives in its own tab */
+function home(){
+  const dateTxt=new Date().toLocaleDateString(EN()?"en-GB":"de-DE",{weekday:"long",day:"numeric",month:"long"});
   const body=`
    <div class="date">${esc(dateTxt)}</div>
    ${typeof planCard==="function"?planCard():""}
-   ${typeof weekCard==="function"?weekCard():""}
-   <button class="hero alt" id="goNew"><span class="ic" ${S?'style="font-size:17px;letter-spacing:-.5px"':""}>${heroIc}</span><span><span class="tt">${heroT}</span><span class="ss">${heroS}</span></span></button>
-   ${introducedSince(today()).length?`<button class="hero ghosty" id="drillT"><span class="ic">${introducedSince(today()).length}</span><span><span class="tt">${L("Heutige neue Wörter üben","Drill today's new words")}</span><span class="ss">${L("In jeder Art: Paare, Hören, Artikel, Schreiben, Verstehen.","Every way: pairs, listening, articles, writing, meaning.")}</span></span></button>`:""}
-   ${atomeHome()}
-   ${typeof lesenHome==="function"?lesenHome():""}
-   ${quickHome()}`;
-
+   ${typeof extraCard==="function"?extraCard():""}
+   ${typeof weekCard==="function"?weekCard():""}`;
   shell(`${LV()}-Wortschatz`,body,{redraw:home});
-  $("#goNew").onclick=()=>startNew();
-  const dt=$("#drillT"); if(dt) dt.onclick=drillToday;
-  bindAtomeHome(); bindQuickHome(); if(typeof bindLesenHome==="function") bindLesenHome(); if(typeof bindPlanCard==="function") bindPlanCard();
+  if(typeof bindPlanCard==="function") bindPlanCard();
   if(typeof bindWeekCard==="function") bindWeekCard();
-  document.querySelectorAll("[data-theme-open]").forEach(b=>b.onclick=()=>{listTheme=b.dataset.themeOpen;go("liste");});
 }
 let editOrder=false;
 /* Themes: progress per theme and the order Automatic follows (moved off Today into More) */
@@ -624,14 +622,14 @@ function chooseList(){
    <button class="btn ghost" id="myEdit">${L("Meine Liste bearbeiten","Edit my list")} (${(DB.myList||[]).length})</button>
    <div class="h2">${L(`Ein ${LV()}-Thema`,`One ${LV()} theme`)}</div>
    <div class="chips">${themes||`<span class="muted small">${L("Alle Themen dieser Stufe sind begonnen.","Every theme at this level is started.")}</span>`}</div>
-   <p class="muted small">${L("Die Stufe (A1, A2, B1) wechselst du oben auf der Seite Heute.","Switch level (A1, A2, B1) at the top of the Today page.")}</p>`;
-  shell(L("Nächste 10 Wörter","Next 10 words"),body,{back:L("Heute","Today"),backTo:"home",noLevel:true,redraw:chooseList});
+   <p class="muted small">${L("Die Stufe (A1, A2, B1) wechselst du oben auf der Seite Üben.","Switch level (A1, A2, B1) at the top of the Practice page.")}</p>`;
+  shell(L("Nächste 10 Wörter","Next 10 words"),body,{back:L("Üben","Practice"),backTo:"ueben",noLevel:true,redraw:chooseList});
   document.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>{ if(!makeSet(b.dataset.src)){ toast(L("Diese Liste ist leer.","This list is empty.")); return; } startNew(); });
   $("#myEdit").onclick=()=>myListPage(chooseList);
 }
 /* the set page: your 10 words and how close each one is */
 function setHub(){
-  const S=DB.set; if(!S){ home(); return; }
+  const S=DB.set; if(!S){ go("ueben"); return; }
   const dots=id=>{ const k=S.done.includes(id)?SET_STREAK:Math.min(SET_STREAK,S.st[id]||0); return `<span class="sdots" aria-label="${k}/${SET_STREAK}">${Array.from({length:SET_STREAK},(_,i)=>`<i class="${i<k?"on":""}"></i>`).join("")}</span>`; };
   const open=setOpen();
   const body=`<div class="result" style="padding-top:6px"><div class="pct">${S.done.length}/${S.ids.length}</div><div class="lbl">${L("gelernt","learned")} · ${esc(srcShort(S.src))}</div></div>
@@ -641,11 +639,11 @@ function setHub(){
    <div class="row2"><button class="btn petrol" id="look">${L("Karten nochmal ansehen","Look at the cards again")}</button><button class="btn ghost" id="pairs">${L("Paare","Pairs")}</button></div>
    <button class="btn ghost" id="phs">${CAM} ${L("Fotos hinzufügen","Add photos")}</button>
    <button class="btn ghost" id="chg">${L("Andere Liste wählen","Choose a different list")}</button>`;
-  shell(L("Deine 10 Wörter","Your 10 words"),body,{back:L("Heute","Today"),backTo:"home",noLevel:true,redraw:setHub});
+  shell(L("Deine 10 Wörter","Your 10 words"),body,{back:L("Üben","Practice"),backTo:"ueben",noLevel:true,redraw:setHub});
   listPhotos(); $("#phs").onclick=()=>setPhotos(setHub);
   $("#learn").onclick=()=>learnDrill();
   $("#look").onclick=()=>{ session={kind:"set",i:0,review:true}; studyCard(); };
-  $("#pairs").onclick=()=>startPairs(S.ids.slice(),{title:L("Deine 10 Wörter","Your 10 words"),backLabel:L("Set","Set"),backTo:"home",next:()=>setHub(),nextLabel:L("Zurück zum Set","Back to the set")});
+  $("#pairs").onclick=()=>startPairs(S.ids.slice(),{title:L("Deine 10 Wörter","Your 10 words"),backLabel:L("Set","Set"),backTo:"ueben",next:()=>setHub(),nextLabel:L("Zurück zum Set","Back to the set")});
   document.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ session={kind:"set",i:S.ids.indexOf(+b.dataset.w),review:true}; studyCard(); });
   let armed=false; $("#chg").onclick=e=>{ if(!armed){ armed=true; e.target.textContent=L("Sicher? Nochmal tippen. Gelernte Wörter bleiben.","Sure? Tap again. Learned words stay learned."); return; } dropSet(); chooseList(); };
 }
@@ -655,7 +653,7 @@ const SWAPI='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l4 4-4 4"
 function thumb(id){ const b=bildSvg(id); return `<span class="pic th${b?"":" none"}" data-th="${id}">${b}</span>`; }
 let pvOpen=null;
 function setPhotos(back){
-  const S=DB.set; if(!S){ home(); return; }
+  const S=DB.set; if(!S){ go("ueben"); return; }
   const mid=!!back, redo=()=>setPhotos(back);
   const rows=S.ids.map(id=>{ const w=BY[id], dn=S.done.includes(id);
     return `<div class="li-row pv-row ${pvOpen===id?"open":""}" id="r${id}"><button class="li" data-w="${id}">${thumb(id)}<span class="tx"><span class="d">${head(w)}</span><span class="e">${esc(w.en)}</span></span></button>
@@ -666,7 +664,7 @@ function setPhotos(back){
    <input type="file" accept="image/*" id="pvIn" hidden>
    <div class="list">${rows}</div>
    <button class="btn primary" id="pvGo">${mid?L("Weiter lernen","Back to learning"):L("Los geht's","Start")}</button>`;
-  shell(mid?L("Fotos","Photos"):L("Deine 10 Wörter","Your 10 words"),body,{back:mid?L("Zurück","Back"):L("Heute","Today"),backTo:"home",noLevel:true,redraw:redo});
+  shell(mid?L("Fotos","Photos"):L("Deine 10 Wörter","Your 10 words"),body,{back:mid?L("Zurück","Back"):L("Üben","Practice"),backTo:"ueben",noLevel:true,redraw:redo});
   if(mid) $("#back").onclick=()=>{ pvOpen=null; back(); };
   $("#pvGo").onclick=()=>{ pvOpen=null; if(mid){ back(); return; } S.pv=1; save(); startNew(); };
   document.querySelectorAll(".pv-row [data-w]").forEach(b=>b.onclick=()=>detail(+b.dataset.w));
@@ -690,7 +688,7 @@ function setPhotos(back){
     if(!b.classList.contains("arm")){ document.querySelectorAll("[data-sw].arm").forEach(x=>{ x.classList.remove("arm"); x.innerHTML=SWAPI; }); b.classList.add("arm"); b.textContent=L("Sicher?","Sure?"); return; }
     if(pvOpen===id) pvOpen=null;
     setKnown(id,true); toast(L("Als bekannt markiert, neues Wort dafür","Marked as known, swapped for a new word"));
-    if(!DB.set){ toast(L("Keine Wörter mehr in dieser Liste","No more words in this list")); home(); return; } redo(); });
+    if(!DB.set){ toast(L("Keine Wörter mehr in dieser Liste","No more words in this list")); go("ueben"); return; } redo(); });
 }
 function learnDrill(){ const open=setOpen(); if(!open.length){ setHub(); return; } startQuiz(open,"learn"); }
 /* My list: paste words or add them from a word's page */
@@ -702,8 +700,8 @@ function myListPage(back){
    <div id="myOut"></div>
    <div class="h2">${L("Auf der Liste","On the list")} (${ids.length})</div>
    ${ids.length?`<div class="list">${ids.map(id=>{ const w=BY[id]; return `<div class="li-row"><button class="li" data-w="${id}"><span class="tx"><span class="d">${head(w)}</span><span class="e">${esc(w.en)} · ${w.lvl}</span></span></button><button class="kn" data-rm="${id}" aria-label="${L("Entfernen","Remove")}">✕</button></div>`; }).join("")}</div>`:`<p class="muted small">${L("Noch leer.","Empty so far.")}</p>`}`;
-  shell(L("Meine Liste","My list"),body,{back:L("Zurück","Back"),backTo:"home",noLevel:true,redraw:()=>myListPage(back)});
-  $("#back").onclick=()=>back?back():home();
+  shell(L("Meine Liste","My list"),body,{back:L("Zurück","Back"),backTo:"ueben",noLevel:true,redraw:()=>myListPage(back)});
+  $("#back").onclick=()=>back?back():go("ueben");
   document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{ const id=+b.dataset.rm; DB.myList=DB.myList.filter(x=>x!==id); save(); myListPage(back); });
   document.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>detail(+b.dataset.w));
   $("#myAdd").onclick=()=>{
@@ -723,7 +721,7 @@ function findWord(q){
 }
 function inMyList(id){ return (DB.myList||[]).includes(id); }
 function studyCard(){
-  const s=session, S=DB.set; if(!S){ home(); return; }
+  const s=session, S=DB.set; if(!S){ go("ueben"); return; }
   if(s.i>=S.ids.length) s.i=S.ids.length-1;
   const w=BY[S.ids[s.i]], last=s.i+1>=S.ids.length;
   const body=`<div class="study"><div class="cnt">${L("Neu","New")} · ${s.i+1} ${L("von","of")} ${S.ids.length} · ${esc(THEME(w.t))}</div>
@@ -737,13 +735,13 @@ function studyCard(){
    <div class="row2">${s.i>0?`<button class="btn ghost" id="pv">‹ ${L("Zurück","Back")}</button>`:""}<button class="btn primary" id="nx">${!last?L("Weiter","Next"):s.review?L("Zum Set","To the set"):L("Jetzt zuordnen","Now match them")}</button></div>
    ${S.done.includes(w.id)?"":`<button class="btn ghost" id="knowIt">${L("Kenne ich schon – tauschen","I know this already – swap it")}</button>`}
    <button class="btn ghost" id="phs">${CAM} ${L("Fotos für die 10 Wörter","Photos for the 10 words")}</button>`;
-  shell(L("Neue Wörter","New words"),body,{back:L("Heute","Today"),backTo:"home",right:`${s.i+1}/${S.ids.length}`,redraw:studyCard});
+  shell(L("Neue Wörter","New words"),body,{back:L("Üben","Practice"),backTo:"ueben",right:`${s.i+1}/${S.ids.length}`,redraw:studyCard});
   if(TTS) autoSay(full(w));
   showPhoto(w.id);
   if(!s.review){ S.i=s.i; save(); }
   const pv=$("#pv"); if(pv) pv.onclick=()=>{ s.i--; studyCard(); };
-  $("#phs").onclick=()=>{ const keep=session; setPhotos(()=>{ session=keep; if(!DB.set){ home(); return; } studyCard(); }); };
-  const kn=$("#knowIt"); if(kn) kn.onclick=()=>{ setKnown(w.id,true); toast(L("Als bekannt markiert, neues Wort dafür","Marked as known, swapped for a new word")); if(!DB.set){ home(); return; } studyCard(); };
+  $("#phs").onclick=()=>{ const keep=session; setPhotos(()=>{ session=keep; if(!DB.set){ go("ueben"); return; } studyCard(); }); };
+  const kn=$("#knowIt"); if(kn) kn.onclick=()=>{ setKnown(w.id,true); toast(L("Als bekannt markiert, neues Wort dafür","Marked as known, swapped for a new word")); if(!DB.set){ go("ueben"); return; } studyCard(); };
   $("#nx").onclick=()=>{
     if(!last){ s.i++; studyCard(); return; }
     if(s.review){ setHub(); return; }
@@ -793,7 +791,7 @@ function ask(){
    :`<div class="stats"><div><b>${s.queue.length}</b><span>${L("offen","left")}</span></div><div><b>${s.right}</b><span>${L("richtig","right")}</span></div><div><b>${s.done}</b><span>${L("fertig","done")}</span></div></div>`)+`
    <div class="prog"><i style="width:${S?100*S.done.length/S.ids.length:pct}%"></i></div>
    <div class="card">${inner}</div><div id="after"></div>`;
-  shell(quizTitle(s.kind),body,{back:s.srs?L("Heute","Today"):L("Üben","Practice"),backTo:s.srs?"home":"ueben",redraw:()=>{ if(!s.cur.answered) ask(); }});
+  shell(quizTitle(s.kind),body,{back:L("Üben","Practice"),backTo:"ueben",redraw:()=>{ if(!s.cur.answered) ask(); }});
   if(mode==="art") document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>answer(b.dataset.a===w.art,b));
   if(mode==="ver"||mode==="hor") document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>answer(s.cur.opts[+b.dataset.o].id===w.id,b));
   if(mode==="hor"){ setTimeout(()=>say(full(w)),150); $("#replay").onclick=()=>say(full(w)); }
@@ -875,14 +873,14 @@ function setFinish(s){
         <button class="btn primary" id="next" ${left?"":"disabled"}>${left?L(`Nächste ${Math.min(SET_N,left)} aus „${srcShort(src)}“`,`Next ${Math.min(SET_N,left)} from “${srcShort(src)}”`):L(`„${srcShort(src)}“ ist fertig`,`“${srcShort(src)}” is finished`)}</button>
         <button class="btn petrol" id="pick">${L("Andere Liste wählen","Choose a different list")}</button>
         ${due?`<button class="btn ghost" id="rev">${due} ${L("fällige Wiederholungen","reviews due")}</button>`:""}
-        <button class="btn ghost" id="home">${L("Zurück zu Heute","Back to Today")}</button>`
-      :`<div class="result"><div class="pct">${k}/${n}</div><div class="lbl">${L("gelernt","learned")}</div></div><button class="btn primary" id="hub">${L("Zum Set","To the set")}</button><button class="btn ghost" id="home">${L("Zurück zu Heute","Back to Today")}</button>`;
+        <button class="btn ghost" id="home">${L("Zurück zu Üben","Back to Practice")}</button>`
+      :`<div class="result"><div class="pct">${k}/${n}</div><div class="lbl">${L("gelernt","learned")}</div></div><button class="btn primary" id="hub">${L("Zum Set","To the set")}</button><button class="btn ghost" id="home">${L("Zurück zu Üben","Back to Practice")}</button>`;
     shell(L("Neue Wörter","New words"),body,{redraw:draw});
     const nx=$("#next"); if(nx) nx.onclick=()=>{ if(makeSet(src)) startNew(); else chooseList(); };
     const pk=$("#pick"); if(pk) pk.onclick=()=>chooseList();
     const rv=$("#rev"); if(rv) rv.onclick=()=>startReview();
     const hb=$("#hub"); if(hb) hb.onclick=()=>setHub();
-    $("#home").onclick=()=>go("home");
+    $("#home").onclick=()=>go("ueben");
   };
   draw();
 }
@@ -924,7 +922,7 @@ function pairRound(){
      ${sayToggle()}
      <div class="pairs"><div class="col">${Lc.map(w=>`<button class="pc de ${D.has(w.id)?"ok":""}" data-id="${w.id}" data-s="L" ${D.has(w.id)?"disabled":""}>${head(w)}</button>`).join("")}</div>
      <div class="col">${Rc.map(w=>`<button class="pc ${D.has(w.id)?"ok":""}" data-id="${w.id}" data-s="R" ${D.has(w.id)?"disabled":""}>${esc(w.en)}</button>`).join("")}</div></div><div id="out"></div>`;
-    shell(s.opt.title||MODE("paa"),body,{back:s.opt.backLabel||L("Heute","Today"),backTo:s.opt.backTo||"home",redraw:draw});
+    shell(s.opt.title||MODE("paa"),body,{back:s.opt.backLabel||L("Üben","Practice"),backTo:s.opt.backTo||"ueben",redraw:draw});
     bindSayToggle();
     if(D.size===batch.length) roundDone();
     let sel=null;
@@ -963,7 +961,8 @@ function ueben(){
   const pool=practicePool();
   const chip=(k,v,l)=>`<button class="chip" data-k="${k}" data-v="${v}" aria-pressed="${pr[k]===v}">${esc(l)}</button>`;
   const dueN=dueIds().length, knownN=LW().filter(w=>isKnown(w.id)).length;
-  const body=`<div class="menu" style="margin-top:4px">
+  const body=`${setTile()}
+   <div class="menu">
      <button class="item" id="openList"><span class="ic">≡</span><span class="tx"><span class="tt">${L(`Wortliste ${LV()}`,`Word list ${LV()}`)}</span><span class="ss">${L(`Alle ${LW().length} Wörter. Markiere, was du schon kannst (${knownN} bekannt).`,`All ${LW().length} words. Mark the ones you already know (${knownN} known).`)}</span></span></button>
      ${typeof sdFromPractice==="function"?`<button class="item" id="openSd"><span class="ic">🎙</span><span class="tx"><span class="tt">${L("Sprechtraining","Speaking drill")}</span><span class="ss">${L("Deine Atom-Sätze laut sagen, bis sie sitzen. Aus einer Box oder einem Atom.","Say your atom sentences out loud until they're right. From a box or an atom.")}</span></span></button>`:""}
      <button class="item" id="openBox"><span class="ic">1–5</span><span class="tx"><span class="tt">${L("Wort-Boxen","Word boxes")}</span><span class="ss">${[1,2,3,4,5].map(b=>`B${b}: ${boxWords(b).filter(id=>BY[id].lvl===DB.level).length}`).join(" · ")}. ${L("Tippe, um die Wörter zu sehen.","Tap to see the words.")}</span></span></button>
@@ -978,10 +977,11 @@ function ueben(){
    ${missLevelCtl()}
    ${pr.mode==="art"?`<p class="muted small">${L("Artikel fragt nur Nomen ab.","Articles only tests nouns.")}</p>`:""}
    <button class="btn primary" id="go" ${pool.length?"":"disabled"}>${pool.length?((()=>{const k=sessN(pool.length); return pr.mode==="paa"?L(`${k} Paare zuordnen (aus ${pool.length})`,`Match ${k} pairs (from ${pool.length})`):L(`${k} Wörter üben (aus ${pool.length})`,`Practise ${k} words (from ${pool.length})`);})()):L("Keine Wörter für diese Auswahl","No words for this selection")}</button>
-   ${!pool.length?`<p class="muted small">${pr.src==="today"||pr.src==="week"?L("In dieser Zeit hast du noch keine neuen Wörter gelernt. Lerne zuerst ein Päckchen unter Heute.","You haven't learned any new words in this period. Learn a pack under Today first."):pr.src==="started"?L("Du hast noch keine Wörter begonnen. Wähle „Alle B1-Wörter“ oder lerne zuerst neue Wörter unter Heute.","You haven't started any words yet. Choose “All B1 words”, or learn new words under Today first."):pr.src==="weak"?L("Noch keine schwachen Wörter. Wähle eine andere Gruppe.","No weak words yet. Choose another group."):L("Wähle ein anderes Thema.","Choose another theme.")}</p>`:""}
+   ${!pool.length?`<p class="muted small">${pr.src==="today"||pr.src==="week"?L("In dieser Zeit hast du noch keine neuen Wörter gelernt. Lerne zuerst ein Päckchen oben auf dieser Seite.","You haven't learned any new words in this period. Learn a set at the top of this page first."):pr.src==="started"?L("Du hast noch keine Wörter begonnen. Wähle „Alle B1-Wörter“ oder lerne zuerst neue Wörter oben auf dieser Seite.","You haven't started any words yet. Choose “All B1 words”, or learn new words at the top of this page first."):pr.src==="weak"?L("Noch keine schwachen Wörter. Wähle eine andere Gruppe.","No weak words yet. Choose another group."):L("Wähle ein anderes Thema.","Choose another theme.")}</p>`:""}
    <p class="muted small">${missCount()} ${L("Wörter mit Fehlern gemerkt.","words with mistakes remembered.")}</p>
    ${!TTS?`<p class="muted small">${L("Hören ist in diesem Browser nicht verfügbar.","Listening isn't available in this browser.")}</p>`:""}`;
   shell(L("Üben","Practice"),body,{redraw:ueben});
+  $("#goNew").onclick=()=>{ startNew(); window.scrollTo(0,0); };
   $("#openList").onclick=()=>go("liste");
   { const sd=$("#openSd"); if(sd) sd.onclick=sdFromPractice; }
   $("#openBox").onclick=()=>wordBoxes();
@@ -1089,7 +1089,7 @@ function mehr(){
    <button class="btn ghost" id="reset">${L("Allen Fortschritt löschen","Delete all progress")}</button>`;
   shell(L("Mehr","More"),body,{redraw:mehr}); bindSayToggle(); bindMissLevel(mehr); bindFotoBackup();
   if(typeof bindRemind==="function") bindRemind(mehr); if(typeof bindVoiceCtl==="function") bindVoiceCtl(); if(typeof bindVnMehr==="function") bindVnMehr();
-  $("#setGo").onclick=()=>startNew();
+  $("#setGo").onclick=()=>{ route="ueben"; renderTabs(); startNew(); window.scrollTo(0,0); };
   $("#myGo").onclick=()=>myListPage(mehr);
   $("#thGo").onclick=()=>{ route="mehr"; themesPage(); window.scrollTo(0,0); };
   $("#shkSw").onclick=()=>{DB.shk=!DB.shk;save();toast(DB.shk?L("Handwerker-Modus an","Handyman mode on"):L("Handwerker-Modus aus","Handyman mode off"));const sy=window.scrollY;mehr();window.scrollTo(0,sy);};

@@ -139,22 +139,7 @@ document.addEventListener("visibilitychange", () => {
   else if (!c.t0 && document.getElementById("lsClk")) c.t0 = Date.now();
 });
 
-/* ---------- Today and Aktiv ---------- */
-function lesenHome() {
-  lsReady();
-  const n = lsNext(), dueN = lsAll().filter(s => lsStatus(s) === "due").length;
-  const ss = n ? (lsStatus(n) === "due" ? L(`Wiederholen: ${n.t}`, `Read again: ${n.t}`) : `${n.lvl} · ${n.t}`)
-    : L("Neue Geschichten von Claude holen", "Get new stories from Claude");
-  return `<button class="hero ghosty" id="goLesen"><span class="ic">${dueN || "📖"}</span><span><span class="tt">${L(`Lesen · ${LS_MIN} Min.`, `Reading · ${LS_MIN} min`)}</span><span class="ss">${esc(ss)}</span></span></button>`;
-}
-function bindLesenHome() {
-  const b = $("#goLesen"); if (!b) return;
-  b.onclick = () => {
-    const back = { fn: () => go("home"), label: L("Heute", "Today") };
-    const n = lsNext();
-    if (n) lsOpen(() => lsRead(n.id), back); else lsOpen(() => lsHub(), back);
-  };
-}
+/* ---------- Aktiv ---------- */
 function lsMenuSub() {
   lsReady();
   const all = lsAll(), read = all.filter(s => lsStatus(s) !== "new").length, due = all.filter(s => lsStatus(s) === "due").length;
@@ -505,7 +490,7 @@ function lsResult() {
   $("#back").onclick = () => lsHub();
   document.querySelectorAll("[data-lsadd]").forEach(b => b.onclick = () => { const id = +b.dataset.lsadd; if (inMyList(id)) DB.myList = DB.myList.filter(x => x !== id); else DB.myList.push(id); save(); const y = window.scrollY; lsResult(); window.scrollTo(0, y); });
   const aa = $("#lsAddAll"); if (aa) aa.onclick = () => { addable.forEach(r => { if (!inMyList(r.id)) DB.myList.push(r.id); }); save(); toast(L(`${addable.length} Wörter auf deiner Liste`, `${addable.length} words on your list`)); const y = window.scrollY; lsResult(); window.scrollTo(0, y); };
-  const sb = $("#lsSet"); if (sb) sb.onclick = () => { route = "home"; renderTabs(); startNew(); };
+  const sb = $("#lsSet"); if (sb) sb.onclick = () => { route = "ueben"; renderTabs(); startNew(); };
   const mo = $("#lsMore"); if (mo) mo.onclick = () => lsOpen(() => lsRead(lsNext().id));
   const mn = $("#lsMoreNew"); if (mn) mn.onclick = () => lsOpen(() => lsNew());
   $("#lsHubB").onclick = () => lsOpen(() => lsHub());

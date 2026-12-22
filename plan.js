@@ -40,6 +40,7 @@
   .psl .bar{height:6px;margin-top:5px}
   .psl .bar i{background:var(--petrol-soft)} .psl.done .bar i{background:var(--good)}
   .psl .go{color:var(--petrol-soft);font-weight:800;font-size:20px;flex:0 0 auto}
+  .px{border-top-color:var(--violet)} .px .bar i{background:var(--violet)} .px .psl .ic{background:var(--violet-tint);color:var(--violet-soft);font-weight:800} .px .psl .go,.px .top .sub{color:var(--violet-soft)}
   .pl .imp{margin-top:10px;background:var(--amber-tint);border-radius:12px;padding:9px 12px;font-size:14px}
   .pl .lad{display:flex;gap:4px;margin-top:8px}
   .pl .lad i{flex:1;height:7px;border-radius:99px;background:var(--surface-2)}
@@ -154,14 +155,17 @@ function planExtra() {
   const goal = Math.floor(sp.keep.reduce((k, a) => k + (tm[a] || 0), 0) / 60), have = Math.floor((tm.x || 0) / 60);
   return { goal, have };
 }
-function extraRow() {
-  const x = planExtra(); if (!x) return "";
-  const ok = x.goal > 0 && x.have >= x.goal;
-  return `<button class="psl ${ok ? "done" : ""}" id="plX"><span class="ic">${ok ? "✓" : "⚡"}</span><span class="tx">
-    <span class="l1">Extra · ${L("Flüssig sprechen & Grammatik", "Fluency & grammar")}<span data-plx>${x.have} / ${x.goal} Min.</span></span>
-    <span class="l2">${x.goal ? L("So viel wie du heute vom Plan geschafft hast", "As much as you did of today's plan") : L("Mach erst etwas vom Plan, das Extra zieht dann gleich", "Do some of your plan first, the Extra then matches it")}</span>
-    <span class="bar"><i style="width:${x.goal ? Math.min(100, x.have / x.goal * 100) : 0}%"></i></span></span><span class="go">›</span></button>`;
+function extraCard() {
+  try {
+    const x = planExtra(), ok = x && x.goal > 0 && x.have >= x.goal;
+    const btn = (id, ic, tt, ss) => `<button class="psl" id="${id}"><span class="ic">${ic}</span><span class="tx"><span class="l1">${tt}</span><span class="l2">${ss}</span></span><span class="go">›</span></button>`;
+    return `<div class="pl px" id="pxCard"><div class="top"><span class="tt">${L("Extra: Sprechen & Grammatik", "Extra: fluency & grammar")}</span>${x ? `<span class="sub"><span data-plx>${x.have} / ${x.goal} Min.</span>${ok ? " ✓" : ""}</span>` : ""}</div>
+      ${x ? `<div class="bar" style="height:10px;margin-top:10px"><i id="pxBar" style="width:${pxPct(x)}%"></i></div>` : ""}
+      <div class="sub" style="margin-top:8px">${!x ? L("Wähle zuerst oben deine Zeit für heute.", "Pick your time for today above first.") : x.goal ? L("So viel wie du heute vom Plan geschafft hast", "As much as you did of today's plan") : L("Mach erst etwas vom Plan, das Extra zieht dann gleich", "Do some of your plan first, the Extra then matches it")}</div>
+      <div style="margin-top:6px">${btn("pxFl", "⚡", L("Flüssig sprechen", "Speaking fluency"), `Sag's schnell · Frage-Pingpong · Satzkreis · ${L("Gesprächskleber", "Conversation glue")}`)}${btn("pxGr", "Gr", L("Grammatik", "Grammar"), L("Alle Regeln, einzeln oder gemischt", "All rules, one at a time or mixed"))}</div></div>`;
+  } catch (e) { return ""; }
 }
+const pxPct = x => x.goal ? Math.min(100, x.have / x.goal * 100) : 0;
 /* ---------- the split ---------- */
 const BASE_SPLIT = { focus: 30, read: 25, write: 20, review: 15, speak: 10 };
 function planSplit(mins) {
@@ -243,7 +247,7 @@ function planCard() {
     return `<div class="pl" id="plCard"><div class="top"><span class="tt">${L("Dein Plan heute", "Your plan today")}</span><span class="sub">${sp.cur >= 1 && sp.cur <= 5 ? L(`Stufe ${sp.cur} von 5`, `Step ${sp.cur} of 5`) : sp.cur === 6 ? L("Alle Stufen ✓", "All steps ✓") : ""}</span></div>
       ${lad}
       <div class="tot"><div class="tl">${L(`${Math.round(all)} von ${P.mins} Min.`, `${Math.round(all)} of ${P.mins} min`)}<span id="plPct">${pctDone} %</span></div><div class="bar"><i class="m" style="width:${pctDone}%"></i></div></div>
-      <div style="margin-top:6px">${rows}${extraRow()}</div>
+      <div style="margin-top:6px">${rows}</div>
       <div class="imp">${planImprove(sp)}</div>
       ${sp.why.length ? `<div class="muted small" style="margin-top:8px">${L("Angepasst", "Adjusted")}: ${esc(sp.why.join(" · "))}</div>` : ""}
       ${uns ? `<div class="muted small" style="margin-top:8px">${L(`${uns} Fehlermuster haben noch keine Stufe.`, `${uns} mistake patterns have no step yet.`)} <button class="lnk" id="plSort">${L("Von Claude sortieren lassen ›", "Have Claude sort them ›")}</button></div>` : ""}
@@ -255,6 +259,7 @@ function planLive() {
   const P = DB.plan; if (!P || P.day !== today() || !document.getElementById("plCard")) return;
   const tm = tmToday();
   const x = planExtra(), xe = document.querySelector("[data-plx]"); if (x && xe) xe.textContent = `${x.have} / ${x.goal} Min.`;
+  const xb = document.getElementById("pxBar"); if (x && xb) xb.style.width = pxPct(x) + "%";
   document.querySelectorAll("[data-pltm]").forEach(el => { const a = el.dataset.pltm, goal = +(el.textContent.split("/")[1] || "0").replace(/\D/g, ""); el.textContent = `${Math.floor((tm[a] || 0) / 60)} / ${goal} Min.`; });
 }
 function bindPlanCard() {
@@ -262,7 +267,8 @@ function bindPlanCard() {
   const pick = m => { if (!(m >= 5)) return; P.day = today(); P.mins = Math.min(600, Math.round(m)); save(); home(); };
   document.querySelectorAll("[data-plm]").forEach(b => b.onclick = () => pick(+b.dataset.plm));
   const og = $("#plOwnGo"); if (og) og.onclick = () => pick(+$("#plOwn").value);
-  const px = $("#plX"); if (px) px.onclick = () => sub("aktiv", flPage);
+  const pf = $("#pxFl"); if (pf) pf.onclick = () => sub("aktiv", flPage);
+  const pg = $("#pxGr"); if (pg) pg.onclick = () => go("gram");
   const tb = $("#plTime"); if (tb) tb.onclick = () => { P.day = ""; save(); home(); };
   const so = $("#plSort"); if (so) so.onclick = () => sub("aktiv", planSortPage);
   const hw = $("#plHow"); if (hw) hw.onclick = () => sub("home", planHow);
