@@ -242,7 +242,6 @@ function aktiv() {
     ${item("mR", rD || "Rm", L("Redemittel", "Useful phrases"), L(`${REDEMITTEL.length} Wendungen · ${rD} fällig`, `${REDEMITTEL.length} phrases · ${rD} due`))}
     ${item("mG", "Gr", L("Grammatik-Trainer", "Grammar trainer"), L("A1, A2 und B1, im Tab Grammatik", "A1, A2 and B1, in the Grammar tab"))}
    </div>
-   ${typeof fluencyMenu === "function" ? fluencyMenu() : ""}
    <details class="fold"><summary>${L("So funktioniert die Korrektur", "How correction works")}</summary><div class="in"><p class="small" style="margin:0">${L("Nach dem Sprechen oder Schreiben tippst du auf „Kopieren“. Die App macht daraus eine fertige Anfrage für Claude. Claude antwortet mit Erklärungen und einem Block mit KORREKTUR, FEHLERMUSTER und UMFORMEN. Diese Antwort fügst du wieder ein, und die App speichert den Text als Atom. Atome wiederholst du nach 1, 3, 7, 16 und 35 Tagen, zuerst aus dem Gedächtnis, später umgeformt und am Ende ganz frei.", "After speaking or writing, tap “Copy”. The app turns it into a ready-made request for Claude. Claude replies with explanations and a block with KORREKTUR, FEHLERMUSTER and UMFORMEN. You paste that reply back and the app saves the text as an atom. You review atoms after 1, 3, 7, 16 and 35 days: first from memory, later transformed, and finally completely freely.")}</p></div></details>`;
   shell(L("Aktiv", "Active"), body, { redraw: aktiv, noLevel: true });
   const h = $("#hAtoms"); if (h) h.onclick = () => startAtomReview(atomsDue().map(a => a.id));
@@ -252,7 +251,6 @@ function aktiv() {
   const pr = $("#mPr"); if (pr) pr.onclick = () => prPage({ label: L("Aktiv", "Active"), fn: () => go("aktiv") });
   $("#mV").onclick = () => deckHub("v"); $("#mR").onclick = () => deckHub("r");
   $("#mG").onclick = () => go("gram");
-  if (typeof bindFluencyMenu === "function") bindFluencyMenu();
 }
 function backToHub() { go("aktiv"); }
 
