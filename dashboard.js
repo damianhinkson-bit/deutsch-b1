@@ -61,7 +61,7 @@ function wkStats(end) {
     const n = (DB.days || {})[d] || 0; words += n; act[d] += n;
     const l = lg[d] || {}; wr += l.wr || 0; wo += l.wo || 0; act[d] += l.wr || 0;
     if (l.ar) { ar += l.ar; ao += l.ao || 0; act[d] += l.ar; }
-    if (l.tm) Object.keys(l.tm).forEach(k => { tmin[k] = (tmin[k] || 0) + l.tm[k] / 60; });
+    if (l.tm) Object.keys(l.tm).forEach(k => { if (k === "x") return; /* old Extra clock, already counted in its area */ const a = /^x/.test(k) ? "extra" : k; tmin[a] = (tmin[a] || 0) + l.tm[k] / 60; });
     if (l.lq) { lr += l.lr || 0; lq += l.lq; lo += l.lo || 0; lm += l.lm || 0; act[d] += l.lq; }
   });
   // atom reviews before the log existed: from each atom's history (counts Easy only, so it's a low estimate)

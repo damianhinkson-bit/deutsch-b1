@@ -254,11 +254,6 @@ function aktiv() {
   $("#mG").onclick = () => go("gram");
   if (typeof bindFluencyMenu === "function") bindFluencyMenu();
 }
-/* Speaking fluency on its own page (from the Extra card on Today); the drills themselves still go back to Aktiv */
-function flPage() {
-  shell(L("Flüssig sprechen", "Speaking fluency"), fluencyMenu(), { back: L("Heute", "Today"), backTo: "home", redraw: flPage });
-  bindFluencyMenu();
-}
 function backToHub() { go("aktiv"); }
 
 /* =================================================================== SPRECHEN */
