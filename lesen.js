@@ -481,8 +481,8 @@ function lsResult() {
     <div class="sec-h">${L("Wörter, die du angetippt hast", "Words you tapped")} (${taps.length})</div>
     ${taps.length ? `<div class="list" id="lsWl">${taps.map(wrow).join("")}</div>
       ${addable.length ? `<button class="btn petrol" id="lsAddAll">${L(`Alle auf meine Liste (${addable.length})`, `Add all to my list (${addable.length})`)}</button>` : ""}
-      <p class="muted small" style="margin-top:8px">${DB.set ? L("Wenn dein aktuelles Set fertig ist, wähle „Meine Liste“. Dann werden diese Wörter deine nächsten 10.", "When your current set is finished, choose “My list”. Then these words become your next 10.") : L("Wähle „Meine Liste“ für dein nächstes Set, dann werden diese Wörter deine nächsten 10.", "Choose “My list” for your next set and these words become your next 10.")}</p>
-      ${!DB.set && (DB.myList || []).length ? `<button class="btn ghost" id="lsSet">${L("Nächste 10 Wörter wählen", "Pick your next 10 words")}</button>` : ""}`
+      <p class="muted small" style="margin-top:8px">${L("Diese Wörter kannst du als Nächstes im Wortschatz lernen.", "You can learn these words next in Vocabulary.")}</p>
+      ${(!DB.set || vocFresh(DB.set)) && (DB.myList || []).length ? `<button class="btn ghost" id="lsSet">${L("Meine Liste jetzt lernen", "Learn my list now")}</button>` : ""}`
     : `<p class="muted small">${L("Keine. Beim Lesen tippst du auf Wörter, die du nicht kennst, dann erscheinen sie hier.", "None. While reading, tap words you don't know and they'll show up here.")}</p>`}
     ${(() => { const n2 = lsNext(); return n2 ? `<button class="btn primary" id="lsMore">${L("Nächste Geschichte", "Next story")}: ${esc(n2.t)}</button>` : `<button class="btn primary" id="lsMoreNew">${L("Neue Geschichten holen", "Get new stories")}</button>`; })()}
     <button class="btn ghost" id="lsHubB">${L("Zur Übersicht", "Back to all stories")}</button>`;
@@ -490,7 +490,7 @@ function lsResult() {
   $("#back").onclick = () => lsHub();
   document.querySelectorAll("[data-lsadd]").forEach(b => b.onclick = () => { const id = +b.dataset.lsadd; if (inMyList(id)) DB.myList = DB.myList.filter(x => x !== id); else DB.myList.push(id); save(); const y = window.scrollY; lsResult(); window.scrollTo(0, y); });
   const aa = $("#lsAddAll"); if (aa) aa.onclick = () => { addable.forEach(r => { if (!inMyList(r.id)) DB.myList.push(r.id); }); save(); toast(L(`${addable.length} Wörter auf deiner Liste`, `${addable.length} words on your list`)); const y = window.scrollY; lsResult(); window.scrollTo(0, y); };
-  const sb = $("#lsSet"); if (sb) sb.onclick = () => { route = "ueben"; renderTabs(); startNew(); };
+  const sb = $("#lsSet"); if (sb) sb.onclick = () => { DB.vocSrc = "my"; save(); vocOpen("ueben"); };
   const mo = $("#lsMore"); if (mo) mo.onclick = () => lsOpen(() => lsRead(lsNext().id));
   const mn = $("#lsMoreNew"); if (mn) mn.onclick = () => lsOpen(() => lsNew());
   $("#lsHubB").onclick = () => lsOpen(() => lsHub());

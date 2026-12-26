@@ -136,12 +136,12 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // which page belongs to which area: wrap the page functions (all global function declarations)
 (function wrapAreas() {
   const map = {
-    review: "ueben liste detail startNew chooseList setHub learnDrill studyCard startReview startQuiz startPairs wordBoxes myListPage startAtomReview reviewStep boxView drillHub startDrill drillStep deckHub startDeck deckStudy",
+    review: "ueben liste detail startReview startQuiz startPairs wordBoxes myListPage startAtomReview reviewStep boxView drillHub startDrill drillStep deckHub startDeck deckStudy",
     focus: "gram patsHub patDetail startPatPractice smHub smStartPattern smStartMix smStep patSmGo patSmStart patSmFetch",
     read: "lsHub lsRead lsQuizStart lsQ lsResult lsNew lsPastePage",
     write: "swHub swTask freeWrite pasteImport",
     speak: "spHub startDialog dialogTurn monoTask sdHub sdStart sdStep fsHub fsAsk ppHub ppStart ppAsk prPage prWord skHub skStart skStep skAdd",
-    none: "flPage home aktiv mehr atomsHub atomDetail weekPage vnPage planSortPage"
+    none: "vocOpen vocStart vocPreview vocSession vocAsk vocEnd vocSettings flPage home aktiv mehr atomsHub atomDetail weekPage vnPage planSortPage"
   };
   Object.keys(map).forEach(area => map[area].split(" ").forEach(fn => {
     const orig = window[fn]; if (typeof orig !== "function") return;
@@ -213,8 +213,8 @@ const BASE_SPLIT = { focus: 30, read: 25, write: 20, review: 15, speak: 10 };
 function planSplit(mins) {
   const { cur, S } = curRung(), sp = Object.assign({}, BASE_SPLIT), why = [];
   // reviews: grow with what is due
-  let due = 0;
-  try { due = (typeof atomsDue === "function" ? atomsDue().reduce((k, a) => k + dueSents(a).length, 0) : 0) + (typeof dueIds === "function" ? dueIds().length : 0); } catch (e) { }
+  let due = 0; // atoms only: due words come up in Vocabulary, outside the timer
+  try { due = (typeof atomsDue === "function" ? atomsDue().reduce((k, a) => k + dueSents(a).length, 0) : 0); } catch (e) { }
   if (due > 40) { sp.review = 30; why.push(L(`${due} Wiederholungen fällig`, `${due} reviews due`)); }
   else if (due > 20) { sp.review = 22; why.push(L(`${due} Wiederholungen fällig`, `${due} reviews due`)); }
   else if (due === 0) sp.review = 8;
@@ -266,7 +266,8 @@ function planCard() {
       return `<div class="pl" id="plCard"><div class="top"><span class="tt">${L("Dein Plan heute", "Your plan today")}</span></div>
         <div class="sub" style="margin-top:4px">${L("Wie viel Zeit hast du heute? Die App teilt sie für dich auf.", "How much time do you have today? The app splits it up for you.")}</div>
         <div class="tbtn">${TIMES.map(m => `<button data-plm="${m}" class="${P.mins === m ? "on" : ""}">${fmtMin(m)}</button>`).join("")}</div>
-        <div class="own"><input id="plOwn" type="number" inputmode="numeric" min="5" max="600" placeholder="${L("Eigene Minuten, z. B. 300", "Your own minutes, e.g. 300")}"><button id="plOwnGo">OK</button></div></div>`;
+        <div class="own"><input id="plOwn" type="number" inputmode="numeric" min="5" max="600" placeholder="${L("Eigene Minuten, z. B. 300", "Your own minutes, e.g. 300")}"><button id="plOwnGo">OK</button></div>
+        <div style="margin-top:10px">${vocRow()}</div></div>`;
     }
     const sp = planSplit(P.mins), tm = tmToday();
     const done = sp.keep.reduce((k, a) => k + Math.min(sp.mins[a] * 60, tm[a] || 0), 0) / 60, all = sp.keep.reduce((k, a) => k + (tm[a] || 0), 0) / 60;
@@ -289,7 +290,7 @@ function planCard() {
     return `<div class="pl" id="plCard"><div class="top"><span class="tt">${L("Dein Plan heute", "Your plan today")}</span><span class="sub">${sp.cur >= 1 && sp.cur <= 5 ? L(`Stufe ${sp.cur} von 5`, `Step ${sp.cur} of 5`) : sp.cur === 6 ? L("Alle Stufen ✓", "All steps ✓") : ""}</span></div>
       ${lad}
       <div class="tot"><div class="tl">${L(`${Math.round(all)} von ${P.mins} Min.`, `${Math.round(all)} of ${P.mins} min`)}<span id="plPct">${pctDone} %</span></div><div class="bar"><i class="m" style="width:${pctDone}%"></i></div></div>
-      <div style="margin-top:6px">${rows}</div>
+      <div style="margin-top:6px">${rows}${vocRow()}</div>
       <div class="imp">${planImprove(sp)}</div>
       ${sp.why.length ? `<div class="muted small" style="margin-top:8px">${L("Angepasst", "Adjusted")}: ${esc(sp.why.join(" · "))}</div>` : ""}
       ${uns ? `<div class="muted small" style="margin-top:8px">${L(`${uns} Fehlermuster haben noch keine Stufe.`, `${uns} mistake patterns have no step yet.`)} <button class="lnk" id="plSort">${L("Von Claude sortieren lassen ›", "Have Claude sort them ›")}</button></div>` : ""}
@@ -311,6 +312,7 @@ function bindPlanCard() {
   const og = $("#plOwnGo"); if (og) og.onclick = () => pick(+$("#plOwn").value);
   const pf = $("#pxFl"); if (pf) pf.onclick = () => sub("aktiv", flPage);
   const pg = $("#pxGr"); if (pg) pg.onclick = () => { go("gram"); XP = "gr"; };
+  const vb = $("#plVoc"); if (vb) vb.onclick = () => vocOpen("home");
   const tb = $("#plTime"); if (tb) tb.onclick = () => { P.day = ""; save(); home(); };
   const so = $("#plSort"); if (so) so.onclick = () => sub("aktiv", planSortPage);
   const hw = $("#plHow"); if (hw) hw.onclick = () => sub("home", planHow);
