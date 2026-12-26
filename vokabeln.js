@@ -218,7 +218,7 @@ function vocFlash(c) {
     $("#show").onclick = () => { c.open = true; vocFlash(c); };
     return;
   }
-  const again = VOC.rated[id], hint = r => again ? "" : r === 1 ? L("morgen", "tomorrow") : r === 2 ? L(`in ${WINT[b]} T.`, `in ${WINT[b]} d`) : b >= 5 ? L("fertig", "done") : L(`in ${WINT[b + 1]} T.`, `in ${WINT[b + 1]} d`);
+  const again = VOC.rated[id], hint = r => again ? "" : r === 1 ? L("morgen", "tomorrow") : r === 2 ? L(`in ${WINT[b]} T.`, `in ${WINT[b]} d`) : b >= WMAX ? L("fertig", "done") : L(`in ${WINT[b + 1]} T.`, `in ${WINT[b + 1]} d`);
   vocShell(c, `${vocSpk(w)}${vocFace(w)}<div class="en">${esc(w.en)}</div>${picSlot(w)}${exBlock(w)}`,
     `<div class="g3 wrate">${[[1, L("Weiß ich nicht", "Don't remember"), "no"], [2, L("Wie vorher", "Same as before"), ""], [3, L("Weiß ich", "I remember"), "ok"]].map(([r, t, k]) => `<button data-rate="${r}" class="${k}"><b>${t}</b><span>${hint(r)}</span></button>`).join("")}</div>`);
   showPhoto(id); if (c.dir && TTS) autoSay(vocSpoken(w));
