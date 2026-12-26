@@ -19,7 +19,10 @@ function avCtx() {
   } catch (e) { return null; }
 }
 /* text -> samples, sentence by sentence; slower rate = longer length_scale (no pitch change) */
-async function avPcm(text, rate) {
+let AV_LINE = Promise.resolve();
+/* the voice engine can only make one text at a time: callers queue up */
+function avPcm(text, rate) { const p = AV_LINE.then(() => avMake(text, rate)); AV_LINE = p.catch(() => { }); return p; }
+async function avMake(text, rate) {
   const ls = Math.max(0.85, Math.min(1.8, 0.92 / (rate || 0.92)));
   const key = ls.toFixed(2) + "|" + text;
   if (AV.cache.has(key)) { const v = AV.cache.get(key); AV.cache.delete(key); AV.cache.set(key, v); return v; }

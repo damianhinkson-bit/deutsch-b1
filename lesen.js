@@ -104,7 +104,8 @@ function lsNext(lvl) {
   if (due.length) return due[0];
   const fresh = all.filter(s => s.lvl === lvl && lsStatus(s) === "new");
   const mine = fresh.filter(s => s.src === "claude").sort((a, b) => (a.made || "") < (b.made || "") ? -1 : 1);
-  return mine[0] || fresh[0] || null;
+  const unheard = fresh.filter(s => typeof hoStatus !== "function" || hoStatus(s) === "new"); // a story you just heard is better read later
+  return mine[0] || unheard[0] || fresh[0] || null;
 }
 
 /* ---------- navigation ---------- */

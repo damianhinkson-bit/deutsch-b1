@@ -105,9 +105,9 @@ function planRungLine() {
 }
 
 /* ---------- time spent per area ---------- */
-const AREAS = ["focus", "read", "write", "review", "speak"];
+const AREAS = ["focus", "read", "listen", "write", "review", "speak"];
 const AREA_TXT = {
-  focus: ["Fokus", "Focus", "◎"], read: ["Lesen", "Reading", "📖"], write: ["Schreiben (Atom)", "Writing (atom)", "✎"],
+  focus: ["Fokus", "Focus", "◎"], read: ["Lesen", "Reading", "📖"], listen: ["Hören", "Listening", "🎧"], write: ["Schreiben (Atom)", "Writing (atom)", "✎"],
   review: ["Wiederholen", "Reviews", "↻"], speak: ["Sprechen", "Speaking", "🎙"], extra: ["Extra", "Extra", "⚡"]
 };
 let AREA = null, lastAct = Date.now(), tmDirty = 0;
@@ -139,6 +139,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
     review: "ueben liste detail startReview startQuiz startPairs wordBoxes myListPage startAtomReview reviewStep boxView drillHub startDrill drillStep deckHub startDeck deckStudy",
     focus: "gram patsHub patDetail startPatPractice smHub smStartPattern smStartMix smStep patSmGo patSmStart patSmFetch",
     read: "lsHub lsRead lsQuizStart lsQ lsResult lsNew lsPastePage",
+    listen: "hoHub hoListen hoAsk hoText",
     write: "swHub swTask freeWrite pasteImport",
     speak: "spHub startDialog dialogTurn monoTask sdHub sdStart sdStep fsHub fsAsk ppHub ppStart ppAsk prPage prWord skHub skStart skStep skAdd",
     none: "vocOpen vocStart vocPreview vocSession vocAsk vocEnd vocSettings flPage home aktiv mehr atomsHub atomDetail weekPage vnPage planSortPage"
@@ -209,7 +210,7 @@ function flPage() {
   };
 })();
 /* ---------- the split ---------- */
-const BASE_SPLIT = { focus: 30, read: 25, write: 20, review: 15, speak: 10 };
+const BASE_SPLIT = { focus: 25, read: 20, listen: 15, write: 15, review: 15, speak: 10 };
 function planSplit(mins) {
   const { cur, S } = curRung(), sp = Object.assign({}, BASE_SPLIT), why = [];
   // reviews: grow with what is due
@@ -229,16 +230,16 @@ function planSplit(mins) {
   if (cur == null || cur === 6) { sp.focus = Object.keys(DB.pats || {}).length ? 20 : 15; }
   const tot = AREAS.reduce((k, a) => k + sp[a], 0);
   const pct = {}; AREAS.forEach(a => pct[a] = sp[a] / tot);
-  // minutes, dropping slices under 3 minutes
+  // minutes, dropping slices under 3 minutes (listening always stays: a little every day)
   let keep = AREAS.slice();
   for (;;) {
     const sum = keep.reduce((k, a) => k + pct[a], 0);
-    const small = keep.filter(a => pct[a] / sum * mins < 3);
+    const small = keep.filter(a => a !== "listen" && pct[a] / sum * mins < 3);
     if (!small.length || keep.length <= 1) break;
     small.sort((a, b) => pct[a] - pct[b]); keep = keep.filter(a => a !== small[0]);
   }
   const sum = keep.reduce((k, a) => k + pct[a], 0), out = {};
-  keep.forEach(a => out[a] = Math.max(1, Math.round(pct[a] / sum * mins)));
+  keep.forEach(a => out[a] = Math.max(a === "listen" ? Math.min(3, mins) : 1, Math.round(pct[a] / sum * mins)));
   const diff = mins - keep.reduce((k, a) => k + out[a], 0);
   if (diff) { const big = keep.slice().sort((a, b) => out[b] - out[a])[0]; out[big] += diff; }
   return { mins: out, pct, keep, why, cur, S, due };
@@ -275,6 +276,7 @@ function planCard() {
     const sub = {
       focus: sp.cur >= 1 && sp.cur <= 5 ? L(`Stufe ${sp.cur}: ${rungName(sp.cur)}`, `Step ${sp.cur}: ${rungName(sp.cur)}`) : L("Dein schwächstes Fehlermuster", "Your weakest mistake pattern"),
       read: (() => { const n = typeof lsNext === "function" ? lsNext() : null; return n ? `${n.lvl} · ${n.t}` : L("Neue Geschichten holen", "Get new stories"); })(),
+      listen: (() => { const n = typeof hoNext === "function" ? hoNext() : null; return n ? L(`${n.lvl} · ${n.t}, ohne Text`, `${n.lvl} · ${n.t}, by ear`) : L("Echte Deutsche hören", "Listen to real Germans"); })(),
       write: sp.cur >= 1 && sp.cur <= 5 ? (EN() ? LADDER[sp.cur][4] : LADDER[sp.cur][3]) : L("Ein neues Atom schreiben", "Write a new atom"),
       review: sp.due ? L(`${sp.due} fällig`, `${sp.due} due`) : L("Nichts fällig: Wörter üben", "Nothing due: practise words"),
       speak: L("Sag's schnell", "Say it fast")
@@ -326,7 +328,8 @@ function bindPlanCard() {
       else go("gram");
     } else if (a === "read") {
       if (typeof lsOpen === "function") { const n = lsNext(); lsOpen(() => n ? lsRead(n.id) : lsHub(), homeBack); }
-    } else if (a === "write") sub("aktiv", swHub);
+    } else if (a === "listen") sub("home", () => hoOpen(hoHub, homeBack));
+    else if (a === "write") sub("aktiv", swHub);
     else if (a === "review") {
       const due = typeof atomsDue === "function" ? atomsDue() : [];
       if (due.length) sub("aktiv", () => startAtomReview(due.map(x => x.id)));
@@ -342,7 +345,7 @@ function planHow() {
   const body = `<p class="muted" style="margin-top:4px">${L("Du sagst, wie viel Zeit du hast. Die App teilt sie in Prozent auf und passt das jeden Tag an deine Daten an. Alles in der App bleibt offen: Der Plan ist nur ein Vorschlag.", "You say how much time you have. The app splits it in percentages and adjusts that every day to your data. Everything in the app stays open: the plan is only a suggestion.")}</p>
     <div class="sec-h">${L("Start-Aufteilung", "Starting split")}</div>
     <div class="hl">${AREAS.map(a => `<div class="wpat"><div>${EN() ? AREA_TXT[a][1] : AREA_TXT[a][0]}</div><span>${BASE_SPLIT[a]} %</span></div>`).join("")}</div>
-    <p class="muted small">${L("Viele Wiederholungen fällig → mehr Wiederholen (bis 30 %). Lesen zuletzt unter 70 % → mehr Lesen. Deine Stufe über 70 % → weniger Fokus, mehr Lesen und Sprechen. Teile unter 3 Minuten fallen weg.", "Lots of reviews due → more reviews (up to 30 %). Reading under 70 % lately → more reading. Your step above 70 % → less focus, more reading and speaking. Slices under 3 minutes are dropped.")}</p>
+    <p class="muted small">${L("Viele Wiederholungen fällig → mehr Wiederholen (bis 30 %). Lesen zuletzt unter 70 % → mehr Lesen. Deine Stufe über 70 % → weniger Fokus, mehr Lesen und Sprechen. Teile unter 3 Minuten fallen weg, nur Hören bleibt immer drin.", "Lots of reviews due → more reviews (up to 30 %). Reading under 70 % lately → more reading. Your step above 70 % → less focus, more reading and speaking. Slices under 3 minutes are dropped, except listening, which always stays.")}</p>
     <div class="sec-h">${L("Die Wortstellungs-Leiter", "The word-order ladder")}</div>
     <div class="hl">${[1, 2, 3, 4, 5].map(row).join("")}</div>
     <p class="muted small">${L("Prozent = richtig in den letzten 14 Tagen (Atom-Wiederholungen und Fehlermuster-Übungen). Deine Stufe ist die niedrigste unter 80 %. Du steigst auf, wenn sie in den letzten 7 Tagen bei mindestens 20 Versuchen 80 % oder mehr hat. Fällt eine niedrigere Stufe unter 70 %, gehst du dorthin zurück. Die Stufe jedes Fehlermusters kommt von Claude.", "Percent = right in the last 14 days (atom reviews and mistake-pattern drills). Your step is the lowest one under 80 %. You move up when it has 80 % or more over the last 7 days with at least 20 tries. If a lower step drops under 70 %, you go back to it. Each mistake pattern's step comes from Claude.")}</p>
